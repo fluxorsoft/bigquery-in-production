@@ -95,8 +95,8 @@ with broken rows (`bad/`) for chapter 5.
 | `northlight.trips_history` | `DATE(start_date)`, daily | `start_station_id` | Questions are "in this period, from these docks" |
 | `northlight.trips` | `DATE(start_date)`, daily | `start_station_id` | Same as the history, so the two union cleanly |
 | `northlight.zones` | none (30 rows) | | Small |
-| `northlight_landing.payments_raw` | `DATE(paid_at)`, daily | `status`, `rider_id` | Nightly reconciliation reads one day |
-| `northlight_landing.memberships_snapshot` | `snapshot_date` | `membership_id` | One partition per day's snapshot |
+| `northlight_landing.payments_raw` | `dt` (the file's day, from its path), daily | `status`, `rider_id` | Nightly reconciliation reads one file; a rerun replaces one partition |
+| `northlight_landing.memberships_snapshot` | `dt` (the snapshot day, from its path) | `membership_id` | One partition per day's snapshot |
 | `northlight_landing.dock_status` | `DATE(ts)`, daily, kept 90 days | `dock_id` | Streamed; the empty-dock alert reads the last minutes of a few docks |
 | `northlight_landing.vehicle_positions` | `DATE(ts)`, daily, kept 90 days | `vehicle_id` | Raw positions are personal-looking data: kept short |
 

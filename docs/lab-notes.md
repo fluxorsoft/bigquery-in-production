@@ -74,11 +74,116 @@ Surprises and exact errors:
 - Not run: the **sandbox** (`billingNotEnabled`). Showing it needs a project without billing, and these labs use one
   project only. Open question below.
 
+## Chapter 4: under the hood
+
+What ran (`labs/ch04/run.sh`, recorded 2026-12-17 23:20 UTC; two earlier runs the same evening give the ranges
+below): storage sizes, the bytes of each column, `SELECT *` against fewer columns, partitions and clusters, the same
+question on the public table and on our copy, one query's execution graph, the result cache.
+
+Measured:
+- **Compression:** `trips_history` logical 10,275,732,558 bytes (9.57 GiB), **physical 1,145,003,379 bytes (1.07
+  GiB), 9.0 to 1**; `stations` 80,084 logical, 29,987 physical (2.7 to 1). Physical size was still 0 (not
+  reported) about 15 minutes after the CTAS and present after about 25 minutes.
+- **Bytes per column** (dry runs; a full scan of one column): each `INT64` and `TIMESTAMP` column about 667 MB (8
+  bytes x 83.4 million rows; `end_*` columns slightly less where they are NULL); `start_station_name` 2,433,941,427
+  and `end_station_name` 2,432,632,709 bytes (**23.7% each**: the two name columns are almost half the table);
+  `bike_model` 70,615,014 (0.7%, mostly NULL before 2022); the three logical-terminal and priority columns 1,837,112
+  each (almost all NULL). On-demand bills logical bytes, so compression does not lower a query's bill.
+- `SELECT *` dry run 10,275,732,558; `SELECT * EXCEPT` the three name and model columns 5,338,543,408; two columns
+  1,334,801,040; two columns for one day (partition filter) **1,133,640**; one day and one station 1,511,520 (more
+  than one day alone in the estimate, because the filter adds the `start_station_id` column; billed the 10 MiB
+  minimum).
+- **`LIMIT` does not lower the estimate, and on the public (unclustered) table it does not lower the bill:**
+  `SELECT * ... LIMIT 10` on `cycle_hire` billed the full 10,276,044,800 bytes (9.57 GiB) in two runs, while using
+  only 95 to 203 slot-ms. **On our clustered copy the same query billed less than the estimate, and a different
+  amount each time:** 5.48, 0.51, 3.68, 5.44 and 5.34 GiB over five runs (estimate 9.57 GiB). The documentation
+  says a clustered table's estimate is an upper bound; the chapter should show the range and say the bill is not
+  predictable, so `LIMIT` is never a cost control.
+- **Same question, public table against our copy** (rides per start station, June 2022): public 1,333,788,672
+  bytes billed (1.24 GiB), about 7,000 to 9,000 slot-ms; ours **20,971,520 (20 MiB)**, about 230 to 320 slot-ms;
+  same answer (station 191, 11,527 rides). About 64 times fewer bytes, as in the spike.
+- **Execution graph** of a join and aggregate over 2022 (trips joined to stations, `GROUP BY` name, `APPROX_QUANTILES`,
+  top 5): 265,289,728 bytes billed (253 MiB), 18,540 slot-ms in 0.32 s, so about **58 slots on average** (35 in an
+  earlier run). Stages: `S00: Input` (800 station rows, 1 worker), `S02: Build` (the hash table for the join, 8
+  workers, broadcast), `S03: Join+` (**376 parallel inputs**, 11,030,519 trip rows read for 11,027,519 trips in 2022:
+  partition and block boundaries, 193,140 rows written, 94.7 MiB shuffled, 88% of the slot time), `S04: Sort+`
+  (20 to 37 workers), `S05: Output` (5 rows). Compute dominates every stage (wait, read and write ratios near 0).
+  Busiest start station in 2022: Hyde Park Corner, 73,427 trips. The median from `APPROX_QUANTILES` moved between
+  runs (1,440 and 1,500 s): it is approximate.
+- **Result cache:** a repeated query: 0 bytes, 0 slot-ms, `cache_hit=True`, 0.1 s. One extra space in the text:
+  a miss, billed again (335 MiB). `use_query_cache=False`: billed. A query with `CURRENT_TIMESTAMP()`: never cached
+  (billed twice, 342 MiB each).
+- Whole recorded run: 14 query jobs (1 from the cache), 23.52 GiB billed.
+
+Surprises:
+- `region-eu.INFORMATION_SCHEMA.TABLE_STORAGE` is **still refused** for the project owner (403 "User does not have
+  permission to query table ... or perhaps it does not exist"), as in the spike. `tables.get`
+  (`numTotalPhysicalBytes`, `numActiveLogicalBytes`, `numLongTermLogicalBytes`, `numTimeTravelPhysicalBytes`) gives
+  the same figures per table. Open question for chapters 18 and 19.
+- The result cache survives between runs of a lab (about 24 hours): a rerun's "first" query was served from the
+  previous run's cache. The lab now puts a per-run comment in the query text.
+
+## Chapter 5: batch loading
+
+What ran (`labs/ch05/run.sh`, recorded 2026-12-17 23:11 UTC): 14 generated days written and uploaded, one night of
+payments loaded in five formats, the nightly payment loads (truncate, append, a rerun, a partition replaced), bad
+rows, nested JSON memberships, Parquet trips next to the history, reference data (zones as GEOGRAPHY), checks against
+the generator's manifest, the Data Transfer Service, then the scratch dataset deleted.
+
+Measured:
+- **Generator** (seed 20261217, 797 active stations, 2026-12-01 to 2026-12-14): 150,858 trips (6,932 to 13,500 a
+  day; weekends and wet days lower), 72,920 payments (GBP 197,514.50), 67,200 membership rows (14 snapshots of 4,800),
+  336 weather hours, 1,444 van jobs, 1,496 feedback rows, 30 zones, 6,000 vehicles, 12 vans. 7 s to generate; **94
+  files, 30.6 MiB**, uploaded in 20 s. The same seed gives byte-identical files (unit test).
+- **Five formats, one night (4,456 payments):** CSV 0.4 MiB, JSON lines 0.9 MiB, Parquet, ORC and Avro 0.1 MiB each.
+  Every load 0.9 to 4.1 s, billed 0. Types: all five agree (`INTEGER`, `STRING`, `TIMESTAMP`); **only Avro makes
+  columns `REQUIRED`** (from the non-null Avro types); CSV and JSON detection, Parquet and ORC give `NULLABLE`.
+- **Nightly payments** into `northlight_landing.payments_raw` (partitioned by `dt`, the file's day from its path,
+  clustered by status and rider): 13 files `WRITE_TRUNCATE` 66,933 rows in 1.8 s; the last night `WRITE_APPEND`
+  5,987 rows; **the same night appended again doubled it** (11,974 rows, 5,987 distinct ids); a load into the
+  partition decorator `payments_raw$20261214` with `WRITE_TRUNCATE` replaced just that day (5,987 rows) and left the
+  others alone. Final: 72,920 rows, 72,920 distinct ids. 213 payments were paid after midnight UTC: they sit in their
+  file's partition, not their timestamp's day.
+- **Bad rows** (8 broken rows in 4,456: 3 short rows, 3 text amounts, 2 impossible timestamps): default
+  `max_bad_records = 0` refused the whole file ("CSV processing encountered too many errors, giving up. Rows: 4453;
+  errors: 8; max bad: 0"); `max_bad_records = 20` loaded 4,448 rows and listed the 8 skipped ones in `job.errors`
+  ("CSV table references column position 8, but line contains only 7 columns.; line_number: 501 ...").
+- **Memberships**, nested JSON with an explicit schema (`preferences` RECORD), 14 snapshots through hive
+  partitioning (`dt` from the path): 67,200 rows, 16.9 MiB, 1.5 s. 4,504 active on 1 December, 4,481 on 14 December.
+- **Trips**: table made with DDL (`trips.sql`: the history's 14 columns plus 4) then 14 Parquet files, 150,858 rows
+  in 1.5 s. Read together with the real history (`UNION ALL`): December 2022 had 19,638 London trips a day (median
+  705 to 711 s), generated December 2026 10,776 a day (median 920 to 928 s; the generator's trips run a little
+  long). 20 MiB billed.
+- **Zones**: WKT text loaded straight into a `GEOGRAPHY` column. Check with `ST_CONTAINS`: all 797 active docks in
+  exactly one zone; zones hold 26 to 27 docks; 184.2 km2 in all. The check billed 20 MiB: **the 10 MiB minimum
+  applies per table referenced**.
+- Checks against the manifest: all nine tables match the files exactly.
+- Whole lab: 19 load jobs billed 0; 9 queries billed 0.10 GiB.
+
+Surprises and exact errors:
+- A load that **creates** a table partitioned on a hive key fails: "The field specified for partitioning cannot be
+  found in the schema." (the hive key is not in the file's schema). Create the table first (with `dt`), then load.
+- Hive partitioning on a load into an existing table still wants the file's schema or autodetect: "Hive partitioning
+  requires autodetect to be set or a non-empty schema to be provided."
+- **Data Transfer Service from code with a user's token is refused:** `InvalidArgument: Failed to find a valid
+  credential. The field 'version_info' or 'service_account_name' must be specified.` The Cloud Storage data source
+  reports authorization `FIRST_PARTY_OAUTH` and a minimum schedule interval of 15 minutes; 37 data sources are
+  offered in `eu`. A transfer therefore needs either the console (which runs the OAuth consent) or a service account
+  with its own grants. **Not run here:** creating the service account and a project-level `bigquery.jobUser` grant
+  was blocked by this session's safety rules, so the transfer run itself is an open question.
+- ORC files written on Windows need a time zone database (`tzdata` in requirements.txt): pyarrow's ORC writer
+  otherwise stops with "Time zone file /usr/share/zoneinfo/GMT does not exist".
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a
    billing account. Run it in a throwaway project, or quote the documentation.
 2. `bq` CLI commands in the chapter text were not run on the recording machine (its `bq` is broken): run them
    once in Cloud Shell before print.
-3. The Marketplace listing's own licence text for `london_bicycles` (needs a signed-in console); TfL's terms are
+3. Chapters 18 and 19: `region-eu.INFORMATION_SCHEMA.TABLE_STORAGE` is refused for the project owner (spike and
+   chapter 4, same day). Try again on another day or in another project; otherwise the chapters use `tables.get`.
+4. Chapter 5: a Data Transfer Service run from Cloud Storage was not run. It needs a service account (create it,
+   grant `bigquery.jobUser` on the project, `WRITER` on the dataset, `storage.objectViewer` on the bucket) or a
+   console session. Run it once with the author's approval, or in the console, and record the run.
+5. The Marketplace listing's own licence text for `london_bicycles` (needs a signed-in console); TfL's terms are
    confirmed (spike).

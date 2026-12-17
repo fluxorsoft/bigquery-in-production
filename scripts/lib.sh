@@ -29,5 +29,8 @@ hide_project() {
       -e 's#[A-Za-z]:[\\/]\+Users[\\/]\+[^\\/]*#~#g' -e 's#/[a-z]/Users/[^/]*#~#g' -e 's#/home/[^/]*#~#g'
       -e "s/$(hostname)/your-machine/g")
   exec > >(sed "$unbuffered" "${e[@]}") 2>&1
-  trap 'exec >&- 2>&-; wait' EXIT
+  at_exit 'exec >&- 2>&-; wait'
 }
+# Run a command when the script ends, also after a failed step (newest first; the output is closed last)
+_AT_EXIT=""
+at_exit() { _AT_EXIT="$1${_AT_EXIT:+; $_AT_EXIT}"; trap "$_AT_EXIT" EXIT; }

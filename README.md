@@ -47,6 +47,8 @@ single-region service in **europe-west4** (Netherlands). `docs/design.md` explai
 | Chapter | Lab | Kind | Cost | Recorded |
 |---|---|---|---|---|
 | 3 | `labs/ch03`: location, Northlight's datasets and bucket, cost guards (dry run, maximum bytes billed, custom quota, budget), the real history copied (CTAS) and exported to Parquet, Python client and BigQuery DataFrames | Lab | Free | 2026-12-17 |
+| 4 | `labs/ch04`: compression, bytes per column, `SELECT *` and `LIMIT`, partitions and clusters, public table against our copy, an execution graph, slots, the result cache | Lab | Free | 2026-12-17 |
+| 5 | `labs/ch05`: 14 generated days in the raw zone; load jobs in five formats, explicit and detected schemas, truncate, append and a repeatable nightly load, bad rows, nested JSON, hive paths, GEOGRAPHY, checks against the manifest; the Data Transfer Service (refusal only) | Lab | Free | 2026-12-17 |
 
 ## What stays, and what it costs a month
 

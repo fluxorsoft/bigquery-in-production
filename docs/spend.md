@@ -21,5 +21,11 @@ bigquerydatatransfer, bigquerymigration, billingbudgets, cloudbilling, pubsub, s
 | ch03 budget `northlight-labs` (GBP 5, alerts at 50/90/100% and forecast 100%) | | 2026-12-17 22:55 | stays | 0 |
 | ch03 queries (CTAS, checks, Python client, DataFrames) | 11.46 GiB billed, 3.7 slot-hours | 2026-12-17 22:55 | | 0 (free 1 TiB; 0.07 if the free tier were used up) |
 | ch03 extracts EU to europe-west4 | 1.78 GiB written | 2026-12-17 22:56 | | 0 (free) |
+| ch04 queries (three runs of the lab; the `SELECT * ... LIMIT 10` runs are most of it) | 48.1 GiB billed | 2026-12-17 23:03 | | 0 (free 1 TiB; 0.29 if it were used up) |
+| ch05 generated files in the bucket (`northlight/`) | 94 files, 30.6 MiB | 2026-12-17 23:05 | stays | under 0.001 a month |
+| ch05 tables in `northlight_landing` and `northlight` (payments_raw, memberships_snapshot, weather, rebalancing_jobs, feedback, trips, zones, vehicles, vans) | about 45 MiB logical | 2026-12-17 23:05 | stays | 0 (free 10 GiB) |
+| ch05 load jobs (19 a run, three trial runs and the recorded one) | about 30 MiB a run | 2026-12-17 23:05 | | 0 (loads are free) |
+| ch05 queries | 0.1 GiB a run | 2026-12-17 23:05 | | 0 |
+| ch05 scratch dataset `nl_scratch_ch05` (formats, bad rows) | under 1 MiB | 2026-12-17 23:05 | 2026-12-17 23:12 | 0 |
 
 **Running total (estimate): USD 0 billed so far; the kept base costs about USD 0.04 a month.**

@@ -1,0 +1,113 @@
+
+== 1. generate 14 days of Northlight data from the seed and upload it to the raw zone
+stations read from northlight.stations: 797 active
+generated 14 days (2026-12-01 to 2026-12-14) in 7 s, seed 20261217
+  bad              4,456 rows
+  feedback         1,496 rows
+  formats         22,280 rows
+  memberships     67,200 rows
+  payments        72,920 rows
+  rebalancing      1,444 rows
+  trips          150,858 rows
+  vans                12 rows
+  vehicles         6,000 rows
+  weather            336 rows
+  zones               30 rows
+  trips per day: 12-01 9,156, 12-02 13,146, 12-03 9,372, 12-04 13,500, 12-05 6,932, 12-06 9,185, 12-07 13,171, 12-08 10,134, 12-09 12,776, 12-10 13,487, 12-11 10,424, 12-12 9,982, 12-13 6,995, 12-14 12,598
+uploaded 94 files, 32,138,688 bytes (30.6 MiB) to gs://your-project-id-northlight-raw/northlight/ in 20 s
+
+== 2. a scratch dataset for the experiments
+scratch dataset nl_scratch_ch05 (tables expire after 1 day if the lab stops half way)
+
+== 3. one night of payments in five formats: what each load makes of it
+CSV, schema detected        : 4,456 rows, 1 files, 0.4 MiB read, 1.4 s, bytes billed 0
+JSON lines, schema detected : 4,456 rows, 1 files, 0.9 MiB read, 1.2 s, bytes billed 0
+Parquet                     : 4,456 rows, 1 files, 0.1 MiB read, 0.9 s, bytes billed 0
+ORC                         : 4,456 rows, 1 files, 0.1 MiB read, 2.3 s, bytes billed 0
+Avro, logical types         : 4,456 rows, 1 files, 0.1 MiB read, 4.1 s, bytes billed 0
+
+column                         csv               jsonl             parquet                 orc                avro
+payment_id                  STRING              STRING              STRING              STRING     STRING REQUIRED
+rental_id                  INTEGER             INTEGER             INTEGER             INTEGER             INTEGER
+rider_id                    STRING              STRING              STRING              STRING     STRING REQUIRED
+amount_pence               INTEGER             INTEGER             INTEGER             INTEGER    INTEGER REQUIRED
+currency                    STRING              STRING              STRING              STRING     STRING REQUIRED
+method                      STRING              STRING              STRING              STRING     STRING REQUIRED
+status                      STRING              STRING              STRING              STRING     STRING REQUIRED
+paid_at                  TIMESTAMP           TIMESTAMP           TIMESTAMP           TIMESTAMP  TIMESTAMP REQUIRED
+partner_ref                 STRING              STRING              STRING              STRING     STRING REQUIRED
+
+file sizes for the same 20261201 payments: csv 0.4 MiB, jsonl 0.9 MiB, parquet 0.1 MiB, orc 0.1 MiB, avro 0.1 MiB
+
+== 4. the payment partner's nightly files: explicit schema, truncate, append, a rerun
+created payments_raw: the file's columns plus dt, partitioned by dt, clustered by status, rider_id
+first 13 nightly files, WRITE_TRUNCATE: 66,933 rows, 13 files, 5.8 MiB read, 1.8 s, bytes billed 0
+night of 2026-12-14, WRITE_APPEND: 5,987 rows, 1 files, 0.5 MiB read, 1.5 s, bytes billed 0
+the same night again, WRITE_APPEND (a rerun): 5,987 rows, 1 files, 0.5 MiB read, 1.0 s, bytes billed 0
+  rows per file day now: 2026-12-13: 3,357 rows, 3,357 distinct ids; 2026-12-14: 11,974 rows, 5,987 distinct ids
+  the rerun doubled the last night. Make the nightly load safe to repeat: replace that day's partition
+night of 2026-12-14 into partition $20261214, WRITE_TRUNCATE: 5,987 rows, 1 files, 0.5 MiB read, 1.2 s, bytes billed 0
+  rows per file day now: 2026-12-13: 3,357 rows, 3,357 distinct ids; 2026-12-14: 5,987 rows, 5,987 distinct ids
+  payments_raw: 72,920 rows, 72,920 distinct payment ids, GBP 197,514.50; 213 were paid after midnight, in the next day's time but the file's partition
+
+== 5. bad rows
+max_bad_records = 0 (the default): FAILED BadRequest: Error while reading data, error message: CSV processing encountered too many errors, giving up. Rows: 4453; errors: 8; max bad: 0; error percent: 0; reason: invalid, message: Error while reading data, error message: CSV processing encountered too many errors, giving up. Rows: 4453; errors: 8; max bad: 0; error percent: 0; reason: invalid, location: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv, message: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 501 byte_offset_to_start_of_line: 45219 column_index: 8 column_name: "partner_ref" column_type: STRING File: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv; reason: invalid, location: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv, message: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 2001 byte_offset_to_start_of_line: 180936 column_index: 8 column_name: "partner_ref" column_type: STRING File: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv; reason: invalid, location: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv, message: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 3501 byte_offset_to_start_of_line: 316671 column_index: 8 column_name: "partner_ref" column_type: STRING File: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv; reason: invalid, location: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv, message: Error while reading data, error message: Unable to parse; line_number: 1001 byte_offset_to_start_of_line: 90420 column_index: 3 column_name: "amount_pence" column_type: INT64 value: "twelve pounds" File: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv; reason: invalid, location: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv, message: Error while reading data, error message: Unable to parse; line_number: 2501 byte_offset_to_start_of_line: 226168 column_index: 3 column_name: "amount_pence" column_type: INT64 value: "twelve pounds" File: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv; reason: invalid, location: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv, message: Error while reading data, error message: Unable to parse; line_number: 4001 byte_offset_to_start_of_line: 361838 column_index: 3 column_name: "amount_pence" column_type: INT64 value: "twelve pounds" File: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv; reason: invalid, location: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv, message: Error while reading data, error message: Day 2026-13-45 does not exist for timestamp: 2026-13-45 25:61:00; line_number: 1501 byte_offset_to_start_of_line: 135694 column_index: 7 column_name: "paid_at" column_type: TIMESTAMP value: "2026-13-45 25:61:00" File: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv; reason: invalid, location: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv, message: Error while reading data, error message: Day 2026-13-45 does not exist for timestamp: 2026-13-45 25:61:00; line_number: 3001 byte_offset_to_start_of_line: 271426 column_index: 7 column_name: "paid_at" column_type: TIMESTAMP value: "2026-13-45 25:61:00" File: gs://your-project-id-northlight-raw/northlight/bad/payments_20261201_bad.csv
+   error: invalid: Error while reading data, error message: CSV processing encountered too many errors, giving up. Rows: 4453; errors: 8; max bad: 0; error percent: 0
+   error: invalid: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 501 byte_offset_to_start_of_lin
+   error: invalid: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 2001 byte_offset_to_start_of_li
+   error: invalid: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 3501 byte_offset_to_start_of_li
+max_bad_records = 20: 4,448 rows, 1 files, 0.4 MiB read, 2.1 s, bytes billed 0, 8 rows skipped
+   skipped: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 501 byte_offset_to_start_of_line: 45219 c
+   skipped: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 2001 byte_offset_to_start_of_line: 180936
+   skipped: Error while reading data, error message: CSV table references column position 8, but line contains only 7 columns.; line_number: 3501 byte_offset_to_start_of_line: 316671
+
+== 6. memberships: nested JSON, one snapshot a day
+14 daily snapshots, nested JSON, dt from the path (hive partitioning): 67,200 rows, 14 files, 16.9 MiB read, 1.5 s, bytes billed 0
+  memberships_snapshot columns: membership_id:STRING, rider_id:STRING, plan:STRING, status:STRING, started_on:DATE, renews_on:DATE, fee_pence:INTEGER, home_zone:STRING, preferences:RECORD, updated_at:TIMESTAMP, dt:DATE
+  snapshot 2026-12-01: 4,504 active, 296 cancelled, 1,645 opted in to marketing
+  snapshot 2026-12-14: 4,481 active, 319 cancelled, 1,645 opted in to marketing
+
+== 7. Northlight's trips (Parquet) next to the real history
+created northlight.trips with DDL (trips.sql): the history's 14 columns plus Northlight's 4, partitioned and clustered like the history
+14 days of Parquet trips, WRITE_TRUNCATE: 150,858 rows, 14 files, 4.8 MiB read, 1.5 s, bytes billed 0
+the real history and the generated trips, side by side: bytes_processed=10,219,128 bytes_billed=20,971,520 (20.0 MiB) slot_ms=751 elapsed_s=0.2 cache_hit=False
+  history    2022-12-01 to 2022-12-14: 274,939 trips, 14 days, 19,638 a day, median 705 s, 797 start stations
+  generated  2026-12-01 to 2026-12-14: 150,858 trips, 14 days, 10,776 a day, median 920 s, 795 start stations
+
+== 8. zones as polygons, vehicles, vans, weather, vans' jobs, feedback
+zones (WKT text into GEOGRAPHY): 30 rows, 1 files, 0.0 MiB read, 0.9 s, bytes billed 0
+vehicles (schema detected): 6,000 rows, 1 files, 0.2 MiB read, 1.4 s, bytes billed 0
+vans (schema detected): 12 rows, 1 files, 0.0 MiB read, 1.7 s, bytes billed 0
+weather (schema detected, dt from the path): 336 rows, 14 files, 0.0 MiB read, 1.8 s, bytes billed 0
+rebalancing_jobs (schema detected, dt from the path): 1,444 rows, 14 files, 0.1 MiB read, 2.5 s, bytes billed 0
+feedback (schema detected, dt from the path): 1,496 rows, 14 files, 0.3 MiB read, 1.5 s, bytes billed 0
+every dock in exactly one zone?: bytes_processed=23,484 bytes_billed=20,971,520 (20.0 MiB) slot_ms=12,638 elapsed_s=0.5 cache_hit=False
+  797 active docks: 797 in exactly one zone, 0 in none, 0 in two or more; zones hold 26 to 27 docks; total zone area 184.2 km2
+
+== 9. check every table against the generator's manifest
+  trips        files   150,858  table   150,858  OK
+  payments     files    72,920  table    72,920  OK
+  memberships  files    67,200  table    67,200  OK
+  weather      files       336  table       336  OK
+  rebalancing  files     1,444  table     1,444  OK
+  feedback     files     1,496  table     1,496  OK
+  zones        files        30  table        30  OK
+  vehicles     files     6,000  table     6,000  OK
+  vans         files        12  table        12  OK
+every load matches the generator's manifest
+
+== 10. the Data Transfer Service: the weather files as a transfer config, and what it needs to run
+data sources offered in eu: 37, including google_cloud_storage: True, amazon_s3: True, scheduled_query: True
+google_cloud_storage: authorization FIRST_PARTY_OAUTH, minimum interval 15 min, parameters destination_table_name_template, data_path_template, write_disposition, delete_source_files, file_format, max_bad_records, decimal_target_types, ignore_unknown_values, use_avro_logical_types, parquet_enum_as_string, parquet_enable_list_inference, reference_file_schema_uri, field_delimiter, quote, sk
+transfer config with your user token only: REFUSED InvalidArgument: Failed to find a valid credential. The field 'version_info' or 'service_account_name' must be specified.
+
+== 11. the real history: materialised once in chapter 3
+chapter 3's CTAS into trips_history: 10,276,044,800 bytes billed (9.57 GiB), 3.6 slot-hours, 24.7 s: once
+
+== 12. what this lab ran and billed
+  LOAD: 19 jobs, billed 0 bytes (0.00 GiB), slot time 0.02 slot-hours
+  QUERY: 9 jobs, billed 104,857,600 bytes (0.10 GiB), slot time 0.00 slot-hours
+  load jobs bill nothing: they run on a free shared pool of slots
+
+== 13. clean up the scratch dataset
+scratch dataset nl_scratch_ch05 deleted

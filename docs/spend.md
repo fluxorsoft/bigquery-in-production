@@ -27,5 +27,11 @@ bigquerydatatransfer, bigquerymigration, billingbudgets, cloudbilling, pubsub, s
 | ch05 load jobs (19 a run, three trial runs and the recorded one) | about 30 MiB a run | 2026-12-17 23:05 | | 0 (loads are free) |
 | ch05 queries | 0.1 GiB a run | 2026-12-17 23:05 | | 0 |
 | ch05 scratch dataset `nl_scratch_ch05` (formats, bad rows) | under 1 MiB | 2026-12-17 23:05 | 2026-12-17 23:12 | 0 |
+| ch06 tables `northlight_landing.dock_status`, `vehicle_positions` (90-day partitions) | 9,564 and 600 rows, under 1 MiB | 2026-12-17 23:16 | stays (rows expire after 90 days) | 0 |
+| ch06 Storage Write API (default, committed, pending streams; four runs) | about 45,000 rows, under 5 MiB | 2026-12-17 23:16 | | 0 (free 2 TiB) |
+| ch06 Pub/Sub topic `nl-scratch-ch06-positions` and BigQuery subscription (three runs) | 600 messages a run, about 0.6 MB billed size | 2026-12-17 23:18 | 2026-12-17 23:28 (deleted in each run) | 0 (free 10 GiB) |
+| ch06 table grant to the Pub/Sub service agent on `vehicle_positions` | | 2026-12-17 23:18 | removed in each run | 0 |
+| ch06 legacy streaming inserts (four runs) | 800 rows, 800 KB billed size | 2026-12-17 23:16 | | 0.00004 |
+| ch06 scratch dataset `nl_scratch_ch06` | under 1 MiB | 2026-12-17 23:16 | 2026-12-17 23:28 | 0 |
 
 **Running total (estimate): USD 0 billed so far; the kept base costs about USD 0.04 a month.**

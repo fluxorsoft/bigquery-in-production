@@ -1,0 +1,55 @@
+
+== 1. the landing tables for streams (and a scratch table)
+northlight_landing.dock_status: partitioned by ts, kept 90 days, clustered by ['dock_id'], 0 rows
+northlight_landing.vehicle_positions: partitioned by ts, kept 90 days, clustered by ['vehicle_id'], 0 rows
+scratch dataset nl_scratch_ch06 with dock_status_demo_1797549992 (for the committed and pending streams)
+
+== 2. dock status, live: the Storage Write API default stream
+default stream: 12 appends of 797 rows (every dock, every 5 s) = 9,564 rows over 56 s; append round trip median 554 ms, slowest 892 ms
+queried 0.9 s after the last append: 9,564 rows visible, last ts 55 s after the first; 485 readings of a dock with no classic bike
+  docks with no classic bike at the last reading: 23, 49, 51, 52, 94
+  streaming buffer reported by tables.get: estimated rows 28692, oldest entry 23:23:13
+
+== 3. exactly once: a committed stream with offsets
+created a COMMITTED write stream (type COMMITTED), 0 s after the first try
+append rows 0-99 at offset 0: accepted, offset returned 0
+append rows 100-199 at offset 100: accepted, offset returned 100
+append the first batch again at offset 0 (a retry after a timeout): REFUSED AlreadyExists: The offset is within stream, expected offset 200, received 0 Entity: projects/your-project-id/datasets/nl_scratch_ch06/tables/dock_status_demo_1797549992/streams/Cic2ZmFjZjdkMC0wMDAwLTIwZjItODU3Yy00NDEwMzA0NDMwYj
+append rows 200-299 at offset 300 (a gap): REFUSED OutOfRange: The offset is beyond stream, expected offset 200, received 300 Entity: projects/your-project-id/datasets/nl_scratch_ch06/tables/dock_status_demo_1797549992/streams/Cic2ZmFjZjdkMC0wMDAwLTIwZjItODU3Yy00NDEwMzA0NDMwYjY
+append rows 200-299 at offset 200: accepted, offset returned 200
+finalized: row count 300
+dock_status_demo_1797549992: 300 rows, 300 distinct: no duplicate from the retry
+
+== 4. all or nothing: a pending stream committed as a batch
+PENDING stream: appended 1,000 rows in 4 appends; table rows before 300, now 300 (nothing visible yet)
+finalized: 1000 rows
+batch commit at 2026-12-17T23:28:05.333202+00:00, errors []
+table rows after the commit: 1300 (all 1,000 appeared at once)
+
+== 5. vehicle positions: a Pub/Sub BigQuery subscription, no code
+granted the Pub/Sub service agent dataEditor on the vehicle_positions table only
+topic nl-scratch-ch06-positions created
+BigQuery subscription nl-scratch-ch06-positions-bq created: writes to northlight_landing.vehicle_positions, use_table_schema=True, drop_unknown_fields=True, state ACTIVE
+published 600 JSON messages (200 vehicles, 3 readings each, each with an extra field 'firmware' that the table does not have) in 0.1 s
+rows in vehicle_positions from this run: 600 of 600, about 11 s after publishing started
+  ebike: 300 readings, average 13.9 km/h, lowest battery 26%
+  scooter: 300 readings, average 14.0 km/h, lowest battery 25%
+subscription state now: ACTIVE
+subscription nl-scratch-ch06-positions-bq deleted
+topic nl-scratch-ch06-positions deleted
+table grant removed
+
+== 6. the legacy streaming API, and why not
+insert_rows_json: 100 rows in 217 ms, errors []; billed as at least 1 KB a row: 100 KB = USD 0.0000049
+the same rows again with the same insertId (best-effort dedupe): errors []
+streaming buffer: estimated rows None, oldest entry None
+rows a query sees: 100
+UPDATE of rows still in the streaming buffer: REFUSED BadRequest: UPDATE or DELETE statement over table your-project-id.nl_scratch_ch06.dock_status_legacy_1797549992 would affect rows in the streaming buffer, which is not supported
+the same UPDATE on 50 rows written through the Write API default stream a moment ago: accepted, 50 rows changed
+
+== 7. what this lab ran and billed
+  QUERY: 21 jobs, billed 0 MiB
+  Storage Write API and Pub/Sub writes are not jobs: the Write API is free up to 2 TiB a month
+
+== 8. clean up the scratch dataset
+scratch dataset nl_scratch_ch06 deleted

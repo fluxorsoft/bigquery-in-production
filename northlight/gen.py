@@ -458,7 +458,8 @@ def positions(start: dt.datetime, ticks: int, n_vehicles: int = 200, every_s: in
               stations: Sequence[Station] | None = None) -> Iterator[dict]:
     """GPS positions from `n_vehicles` e-bikes and scooters on a ride, every `every_s` seconds."""
     rng = _rng("positions", start.strftime("%Y%m%dT%H%M%S"))
-    fleet = [v for v in vehicles() if v.vehicle_type != "bike"][:n_vehicles]
+    fleet = ([v for v in vehicles() if v.vehicle_type == "ebike"][:n_vehicles // 2]
+             + [v for v in vehicles() if v.vehicle_type == "scooter"][:n_vehicles - n_vehicles // 2])
     if stations:
         origin = [(s.lat, s.lon) for s in rng.sample(list(stations), min(len(fleet), len(stations)))]
     else:

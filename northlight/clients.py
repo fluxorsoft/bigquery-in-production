@@ -114,8 +114,10 @@ def step(text):
 
 def err(e) -> str:
     """An exception as one line: its class and the first line of its message (no stack trace)."""
+    import re
     msg = getattr(e, "message", None) or str(e)
-    return f"{type(e).__name__}: {msg.splitlines()[0] if msg else ''}"
+    msg = re.sub(r"^(GET|POST|PUT|PATCH|DELETE) \S+: ", "", msg.splitlines()[0] if msg else "")
+    return f"{type(e).__name__}: {msg}"
 
 
 def sql_file(path, **params) -> str:

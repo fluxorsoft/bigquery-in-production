@@ -49,6 +49,8 @@ single-region service in **europe-west4** (Netherlands). `docs/design.md` explai
 | 3 | `labs/ch03`: location, Northlight's datasets and bucket, cost guards (dry run, maximum bytes billed, custom quota, budget), the real history copied (CTAS) and exported to Parquet, Python client and BigQuery DataFrames | Lab | Free | 2026-12-17 |
 | 4 | `labs/ch04`: compression, bytes per column, `SELECT *` and `LIMIT`, partitions and clusters, public table against our copy, an execution graph, slots, the result cache | Lab | Free | 2026-12-17 |
 | 5 | `labs/ch05`: 14 generated days in the raw zone; load jobs in five formats, explicit and detected schemas, truncate, append and a repeatable nightly load, bad rows, nested JSON, hive paths, GEOGRAPHY, checks against the manifest; the Data Transfer Service (refusal only) | Lab | Free | 2026-12-17 |
+| 6 | `labs/ch06`: dock status through the Storage Write API (default, committed with offsets, pending), vehicle positions through a Pub/Sub BigQuery subscription, legacy streaming inserts and the streaming buffer | Lab | Free (pennies of Pub/Sub at most) | 2026-12-17 |
+| 7 | Not built yet: CDC with the Write API and Datastream (paid session; see `docs/lab-notes.md`) | Lab | Paid, short | |
 
 ## What stays, and what it costs a month
 
@@ -58,6 +60,7 @@ The labs keep a small base for the whole book. At list prices (December 2026):
 |---|---|---|
 | Datasets `northlight_landing`, `northlight` (EU, physical storage billing) | about 1.1 GiB physical | USD 0 inside the free 10 GiB (USD 0.05 without it) |
 | Bucket `<project>-northlight-raw` (europe-west4, Standard) | about 1.8 GiB | about USD 0.04 |
+| Streams `dock_status`, `vehicle_positions` (rows expire after 90 days) | under 1 MiB | USD 0 |
 | Budget `northlight-labs` | | free |
 
 Remove everything: `bash scripts/teardown_all.sh` lists what it would delete; `bash scripts/teardown_all.sh --yes`

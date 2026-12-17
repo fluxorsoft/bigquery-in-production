@@ -174,6 +174,54 @@ Surprises and exact errors:
 - ORC files written on Windows need a time zone database (`tzdata` in requirements.txt): pyarrow's ORC writer
   otherwise stops with "Time zone file /usr/share/zoneinfo/GMT does not exist".
 
+## Chapter 6: streaming in
+
+What ran (`labs/ch06/run.sh`, recorded 2026-12-17 23:27 UTC, after three trial runs): the two landing tables for
+streams, dock status for every dock every 5 seconds for a minute through the Storage Write API default stream, a
+committed stream with offsets, a pending stream committed as a batch, vehicle positions through a Pub/Sub BigQuery
+subscription, the legacy streaming API, then the scratch dataset, topic, subscription and table grant deleted.
+
+Measured:
+- Landing tables kept: `northlight_landing.dock_status` and `vehicle_positions`, partitioned by `DATE(ts)` with
+  `partition_expiration_days = 90`, clustered by `dock_id` and `vehicle_id`.
+- **Default stream:** 12 appends of 797 rows (one per dock), paced every 5 seconds: **9,564 rows in 56 s**; append
+  round trip from the laptop median 311 to 554 ms over four runs, slowest 892 to 1,222 ms. A query **0.8 to 0.9 s
+  after the last append saw all 9,564 rows**. Proto messages built in code from a `DescriptorProto` (no `.proto`
+  file); `TIMESTAMP` sent as microseconds since the epoch.
+- **Committed stream with offsets:** appends at offsets 0 and 100 accepted; the first batch again at offset 0 (a
+  retry) refused with `AlreadyExists: The offset is within stream, expected offset 200, received 0`; a gap (offset
+  300) refused with `OutOfRange: The offset is beyond stream, expected offset 200, received 300`; offset 200 then
+  accepted; finalize reported 300 rows; the table held **300 rows, 300 distinct**: exactly once.
+- **Pending stream:** 1,000 rows in 4 appends, **0 visible** before the commit; `finalize` then
+  `batch_commit_write_streams`: all 1,000 appeared at once.
+- **Pub/Sub BigQuery subscription** (`use_table_schema`, `drop_unknown_fields`): 600 JSON messages (200 vehicles, 3
+  readings; each with an extra field the table does not have) published in 0.1 s; **all 600 rows in the table about
+  11 s later**, the extra field dropped. Timestamps were sent as text `YYYY-MM-DD HH:MM:SS.ffffff UTC` and accepted.
+  The Pub/Sub service agent needed `roles/bigquery.dataEditor`: granted on the one table only (not the dataset or
+  project), removed at the end. The subscription was `ACTIVE` straight away.
+- **Legacy streaming API** (`insert_rows_json`, 100 rows, 116 to 638 ms): billed as at least 1 KB a row: 100 KB =
+  USD 0.0000049. The same rows sent again with the same `insertId`: no error, and a query saw 100 rows, not 200
+  (best-effort dedupe worked this time; in a trial run where the table already held rows, a query saw 200).
+- **DML on fresh rows:** `UPDATE` on rows in the legacy streaming buffer is refused: "UPDATE or DELETE statement over
+  table ... would affect rows in the streaming buffer, which is not supported". **The same `UPDATE` on rows written
+  through the Write API default stream a moment earlier was accepted** (50 rows). A `DELETE` of all rows written by
+  the default stream and by the Pub/Sub subscription seconds earlier also worked (used to clear trial rows).
+- Whole lab: 21 query jobs, under 1 MiB billed each (the 10 MiB minimum does not show at this size: billed bytes
+  rounded to 0 MiB in the summary). Write API and Pub/Sub writes are not query jobs.
+
+Surprises and exact errors:
+- **A table dropped and made again under the same name confuses the Write API for a while.** After the lab deleted
+  and recreated its scratch dataset and table, `create_write_stream` returned `NotFound: Requested entity was not
+  found.` for about 15 s, and the next append then failed with `Unknown: There was a problem opening the stream.`
+  The lab now gives its scratch tables a new name on every run. Worth a "What can go wrong" box: never drop and
+  recreate a table that a writer streams into; truncate it, or use a new name.
+- `tables.get` reports a `streamingBuffer` for a table fed by the Write API default stream too, and the estimate is
+  stale: 28,692 estimated rows and an oldest entry from a run 5 minutes earlier, although trial rows had been deleted
+  and the table held 9,564. For the legacy table, `streamingBuffer` was still empty 3 s after the insert, yet the
+  `UPDATE` was refused: the buffer statistics lag behind the buffer.
+- Nothing was charged for the Write API (free up to 2 TiB a month); Pub/Sub moved about 0.6 MB (each message counted
+  as at least 1 KB), inside its free 10 GiB.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

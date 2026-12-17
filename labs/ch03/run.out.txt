@@ -1,0 +1,69 @@
+
+== 1. tools: gcloud and the Python client libraries
+Google Cloud SDK 560.0.0
+google-cloud-bigquery 3.47.2 | bigframes 2.55.0 | google-cloud-storage 3.18.2
+
+== 2. where the public London data lives, and a job in the wrong location
+public dataset bigquery-public-data.london_bicycles: location=EU
+  cycle_hire: 83,434,866 rows, 9.57 GiB logical, modified 2025-07-24, partitioned=False, clustered=None
+  cycle_stations: 800 rows, 0.00 GiB logical, modified 2025-06-07, partitioned=False, clustered=None
+dry run with the job in europe-west2: REFUSED Forbidden: POST https://bigquery.googleapis.com/bigquery/v2/projects/your-project-id/jobs?prettyPrint=false: Access Denied: Table bigquery-public-data:london_bicycles.cycle_hire: User does not have permission to query table bigquery-public-data:london_bicycles.cycle_hire, or perhaps it does not exist.
+dry run with the job in EU: accepted, would process 0 bytes
+
+== 3. Northlight's datasets: EU multi-region, physical storage billing
+northlight_landing: location=EU storage_billing_model=PHYSICAL labels={'book': 'bigquery-in-production', 'app': 'northlight'} default_table_expiration_ms=None
+northlight: location=EU storage_billing_model=PHYSICAL labels={'book': 'bigquery-in-production', 'app': 'northlight'} default_table_expiration_ms=None
+
+== 4. the raw-zone bucket in europe-west4
+created gs://your-project-id-northlight-raw
+  location=EUROPE-WEST4 location_type=region storage_class=STANDARD uniform_access=True public_access_prevention=enforced soft_delete_seconds=0 labels={'book': 'bigquery-in-production', 'app': 'northlight'}
+
+== 5. cost guards: a dry run, and maximum bytes billed
+dry run of SELECT * on cycle_hire: 10,275,732,558 bytes (9.57 GiB), 0.93% of the free 1 TiB a month; at USD 6.25 per TiB after it: USD 0.058
+with maximum_bytes_billed = 1 GiB: REFUSED: InternalServerError: Query exceeded limit for bytes billed: 1073741824. 10276044800 or higher required.; reason: bytesBilledLimitExceeded, message: Query exceeded limit for bytes billed: 1073741824. 10276044800 or higher required.
+  the refused job: state DONE, reason bytesBilledLimitExceeded, bytes billed None
+
+== 6. cost guards: the project's custom quota on query bytes per day
+Query usage (bigquery.googleapis.com/quota/query/usage):
+  1/d/{project}: effective limit 209,715,200 MiB a day = 200 TiB; default 209715200; override none
+  1/d/{project}/{user}: effective limit unlimited; default 9223372036854775807; override none
+
+== 7. cost guards: a budget alert on the project
+billing account: currency=GBP open=True
+project billing enabled: True
+created budget 'northlight-labs'
+  amount 5 GBP, projects ['projects/123456789012'], thresholds [(50, 'CURRENT_SPEND'), (90, 'CURRENT_SPEND'), (100, 'CURRENT_SPEND'), (100, 'FORECASTED_SPEND')]
+  a budget alerts (emails the billing admins); it does not stop spending
+
+== 8. the real history, copied once into Northlight's own tables (CTAS)
+CTAS trips_history: bytes_processed=10,275,732,558 bytes_billed=10,276,044,800 (9800.0 MiB) slot_ms=12,934,044 elapsed_s=24.7 cache_hit=False
+  job location EU, statement CREATE_TABLE_AS_SELECT
+CTAS stations: bytes_processed=80,084 bytes_billed=10,485,760 (10.0 MiB) slot_ms=943 elapsed_s=0.8 cache_hit=False
+  job location EU, statement CREATE_TABLE_AS_SELECT
+trips_history: 83,434,866 rows, logical 10,275,732,558 bytes (9.57 GiB), physical None (filled in some minutes after the copy), partitioning DAY on start_date, clustering ['start_station_id']
+partitions: bytes_processed=10,485,760 bytes_billed=10,485,760 (10.0 MiB) slot_ms=336 elapsed_s=0.4 cache_hit=False
+   {'partitions': 2916, 'first': '20150104', 'last': '20230115', 'total_rows': 83434866}
+stations: bytes_processed=6,424 bytes_billed=10,485,760 (10.0 MiB) slot_ms=22 elapsed_s=0.2 cache_hit=False
+   {'n': 800, 'active': 797, 'docks': 21064}
+
+== 9. the same history exported once as Parquet into the raw zone (EU to europe-west4)
+export cycle_hire from EU to europe-west4: 12.6 s, files reported [106]
+export cycle_stations from EU to europe-west4: 1.4 s, files reported [1]
+  london_bicycles/cycle_hire/: 106 files, 1,911,503,151 bytes (1.78 GiB), largest 17.4 MiB; at USD 0.020 per GiB-month: USD 0.036 a month
+  london_bicycles/cycle_stations/: 1 files, 34,979 bytes (0.00 GiB), largest 0.0 MiB; at USD 0.020 per GiB-month: USD 0.000 a month
+
+== 10. the Python client and BigQuery DataFrames
+Python client: trips per year: bytes_processed=667,478,928 bytes_billed=667,942,912 (637.0 MiB) slot_ms=254,293 elapsed_s=7.8 cache_hit=False
+   2015: 9,768,810, 2016: 10,212,909, 2017: 10,331,874, 2018: 10,441,884, 2019: 10,310,063, 2020: 10,287,040, 2021: 10,821,289, 2022: 11,027,519, 2023: 233,478
+BigQuery DataFrames: busiest five start stations, trips and median duration (s):
+   station 191: 657,504 trips, median 1560 s
+   station 14: 579,325 trips, median 780 s
+   station 154: 512,686 trips, median 720 s
+   station 303: 451,405 trips, median 1440 s
+   station 307: 451,216 trips, median 1320 s
+
+== 11. what this lab ran and billed
+every job this lab ran in EU (from INFORMATION_SCHEMA.JOBS_BY_USER; lab label 'ch03'):
+  EXTRACT [ch03]: 2 jobs, billed 0 bytes (0.00 GiB), slot time 0.15 slot-hours
+  QUERY [ch03]: 6 jobs, billed 10,975,444,992 bytes (10.22 GiB), slot time 3.66 slot-hours
+  QUERY [no lab label]: 2 jobs, billed 1,333,788,672 bytes (1.24 GiB), slot time 0.05 slot-hours

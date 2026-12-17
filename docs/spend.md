@@ -33,5 +33,8 @@ bigquerydatatransfer, bigquerymigration, billingbudgets, cloudbilling, pubsub, s
 | ch06 table grant to the Pub/Sub service agent on `vehicle_positions` | | 2026-12-17 23:18 | removed in each run | 0 |
 | ch06 legacy streaming inserts (four runs) | 800 rows, 800 KB billed size | 2026-12-17 23:16 | | 0.00004 |
 | ch06 scratch dataset `nl_scratch_ch06` | under 1 MiB | 2026-12-17 23:16 | 2026-12-17 23:28 | 0 |
+| ch08 Migration Service workflows (three runs) and their files in the bucket | 4 input files, 5 outputs a run | 2026-12-17 23:31 | 2026-12-17 23:33 (in each run) | 0 (free) |
+| ch08 queries (translations run, traps, validation; two runs) | about 7.6 GiB a run | 2026-12-17 23:31 | | 0 (free 1 TiB) |
+| ch08 scratch dataset `nl_scratch_ch08` (`trips_monthly`, procedure) | 10,310 rows | 2026-12-17 23:31 | 2026-12-17 23:33 | 0 |
 
 **Running total (estimate): USD 0 billed so far; the kept base costs about USD 0.04 a month.**

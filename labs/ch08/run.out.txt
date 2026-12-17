@@ -1,0 +1,171 @@
+
+== 1. batch SQL translation: four Teradata files through the bucket
+uploaded 4 Teradata files to gs://.../migration/ch08/1797550352/input/
+batch translation workflow created in location eu: state RUNNING
+workflow COMPLETED after 5 s; task SUCCEEDED
+  output batch_translation_report.csv: 38 findings; columns: Timestamp, FilePath, FileName, SourceType, ScriptLine, ScriptColumn, TranspilerComponent, Environment, ObjectName, Severity, Category, Message, ScriptContext, Action, Effect
+    ERROR    RelationNotFound                   4
+    INFO     EmitterSuccess                     4
+    INFO     ExplicitCastOfUnknownOrErrorType   6
+    INFO     FileRead                           8
+    INFO     NoTargetSupportForFeature          1
+    INFO     OptimizationTransform              3
+    INFO     TranspilerFileQuality              8
+    INFO     TranspilerOutputQuality            4
+    ERROR in busiest_stations.sql line 6: RelationNotFound: No such relation 'northlight.trips_history'. The following schemas in database 'your-project-id' were searched (in order): [northlight]. The following schema
+    ERROR in last_trip_per_bike.sql line 7: RelationNotFound: No such relation 'northlight.trips_history'. The following schemas in database 'your-project-id' were searched (in order): [northlight]. The following schema
+    ERROR in monthly_summary.sql line 16: RelationNotFound: No such relation 'northlight.trips_history'. The following schemas in database 'your-project-id' were searched (in order): [northlight]. The following schema
+    ERROR in refresh_procedure.sql line 7: RelationNotFound: No such relation 'northlight.trips_history'. The following schemas in database 'your-project-id' were searched (in order): [northlight]. The following schema
+  output busiest_stations.sql: 19 lines (saved to labs/ch08/translated/)
+  output last_trip_per_bike.sql: 20 lines (saved to labs/ch08/translated/)
+  output monthly_summary.sql: 26 lines (saved to labs/ch08/translated/)
+  output refresh_procedure.sql: 29 lines (saved to labs/ch08/translated/)
+workflow deleted; 9 scratch files removed from the bucket
+
+== 2. what came out
+--- busiest_stations.sql
+-- Translation time: 2026-12-17T23:32:37.759406Z
+-- Translation job ID: 8fb4c624-f41d-4512-b0e3-71272c1a5b5a
+-- Source: gs://your-project-id-northlight-raw/migration/ch08/1797550352/input/busiest_stations.sql
+-- Translated from: Teradata
+-- Translated to: BigQuery
+
+/* Northlight's old warehouse (Teradata): the ten busiest start stations in June 2022. */
+SELECT
+    trips_history.start_station_id,
+    trips_history.start_station_name,
+    count(*) AS trips,
+    coalesce(avg(trips_history.duration), 0.0) / 60 AS avg_minutes
+  FROM
+    `your-project-id`.northlight.trips_history
+  WHERE CAST(/* expression of unknown or erroneous type */ trips_history.start_date as DATE) BETWEEN DATE '2022-06-01' AND DATE '2022-06-30'
+  GROUP BY 1, 2
+ORDER BY
+  3 DESC
+LIMIT 10;
+--- last_trip_per_bike.sql
+-- Translation time: 2026-12-17T23:32:37.759406Z
+-- Translation job ID: 8fb4c624-f41d-4512-b0e3-71272c1a5b5a
+-- Source: gs://your-project-id-northlight-raw/migration/ch08/1797550352/input/last_trip_per_bike.sql
+-- Translated from: Teradata
+-- Translated to: BigQuery
+
+/* Northlight's old warehouse (Teradata): each bike's last trip in 2022, and how long ago its first was. */
+SELECT
+    trips_history.bike_id,
+    concat(trips_history.start_station_name, ' -> ', trips_history.end_station_name) AS route,
+    trips_history.start_date,
+    date_diff(CAST(/* expression of unknown or erroneous type */ trips_history.start_date as DATE), DATE '2022-01-01', DAY) AS days_into_year,
+    date_add(CAST(/* expression of unknown or erroneous type */ trips_history.start_date as DATE), interval 1 MONTH) AS service_due
+  FROM
+    `your-project-id`.northlight.trips_history
+  WHERE trips_history.start_date >= TIMESTAMP '2022-01-01 00:00:00'
+   AND trips_history.start_date < TIMESTAMP '2023-01-01 00:00:00'
+   AND upper(trips_history.start_station_name) LIKE '%HYDE PARK%'
+  QUALIFY row_number() OVER (PARTITION BY bike_id ORDER BY start_date DESC) = 1
+;
+--- monthly_summary.sql
+-- Translation time: 2026-12-17T23:32:37.759406Z
+-- Translation job ID: 8fb4c624-f41d-4512-b0e3-71272c1a5b5a
+-- Source: gs://your-project-id-northlight-raw/migration/ch08/1797550352/input/monthly_summary.sql
+-- Translated from: Teradata
+-- Translated to: BigQuery
+
+/* Northlight's old warehouse (Teradata): a summary table rebuilt every month. */
+CREATE TABLE `your-project-id`.northlight.trips_monthly
+(
+  trip_month DATE,
+  start_station_id INT64,
+  trips INT64,
+  total_minutes NUMERIC(31, 2)
+)
+CLUSTER BY start_station_id;
+INSERT INTO `your-project-id`.northlight.trips_monthly 
+  SELECT
+      date_trunc(CAST(/* expression of unknown or erroneous type */ trips_history.start_date as DATE), MONTH),
+      trips_history.start_station_id AS start_station_id,
+      count(*),
+      CAST(ROUND(sum(trips_history.duration) / NUMERIC '60.00', 2, 'ROUND_HALF_EVEN') as NUMERIC)
+    FROM
+      `your-project-id`.northlight.trips_history
+    WHERE extract(YEAR from CAST(trips_history.start_date as TIMESTAMP)) = 2022
+    GROUP BY 1, 2
+;
+--- refresh_procedure.sql
+-- Translation time: 2026-12-17T23:32:37.759406Z
+-- Translation job ID: 8fb4c624-f41d-4512-b0e3-71272c1a5b5a
+-- Source: gs://your-project-id-northlight-raw/migration/ch08/1797550352/input/refresh_procedure.sql
+-- Translated from: Teradata
+-- Translated to: BigQuery
+
+/* Northlight's old warehouse (Teradata): a stored procedure that refreshes one month. */
+CREATE OR REPLACE PROCEDURE northlight.refresh_month(p_month DATE)
+  BEGIN
+    DECLARE _ROW_COUNT INT64;
+    DECLARE v_rows INT64;
+    DELETE FROM `your-project-id`.northlight.trips_monthly WHERE trip_month = p_month;
+    INSERT INTO `your-project-id`.northlight.trips_monthly 
+      SELECT
+          date_trunc(CAST(/* expression of unknown or erroneous type */ trips_history.start_date as DATE), MONTH),
+          trips_history.start_station_id AS start_station_id,
+          count(*),
+          CAST(ROUND(sum(trips_history.duration) / NUMERIC '60.00', 2, 'ROUND_HALF_EVEN') as NUMERIC)
+        FROM
+          `your-project-id`.northlight.trips_history
+        WHERE date_trunc(CAST(/* expression of unknown or erroneous type */ trips_history.start_date as DATE), MONTH) = p_month
+        GROUP BY 1, 2
+    ;
+    SET _ROW_COUNT = @@row_count;
+    SET v_rows = _ROW_COUNT;
+    IF v_rows = 0 THEN
+      RAISE USING MESSAGE = 'SQL_STATE_75000';
+    END IF;
+  END;
+
+== 3. the interactive translation API
+Teradata in: SEL TOP 3 bike_id, COUNT(*) FROM northlight.trips_history GROUP BY 1 ORDER BY 2 DESC;
+translateQuery: REFUSED FailedPrecondition: Precondition check failed.
+
+== 4. the translations run on the real history (the monthly table and procedure in a scratch dataset)
+busiest_stations.sql as translated: bytes_processed=67,541,397 bytes_billed=68,157,440 (65.0 MiB) slot_ms=407 elapsed_s=0.2 cache_hit=False
+    {'start_station_id': '191', 'start_station_name': 'Hyde Park Corner, Hyde Park', 'trips': '11527', 'avg_minutes': '38.619328533009465'}
+    {'start_station_id': '303', 'start_station_name': 'Albert Gate, Hyde Park', 'trips': '6880', 'avg_minutes': '36.64404069767441'}
+    {'start_station_id': '307', 'start_station_name': 'Black Lion Gate, Kensington Gardens', 'trips': '6178', 'avg_minutes': '34.32890903204922'}
+    ... 10 rows
+last_trip_per_bike.sql as translated: bytes_processed=819,973,440 bytes_billed=819,986,432 (782.0 MiB) slot_ms=14,187 elapsed_s=0.6 cache_hit=False
+    {'bike_id': '8205', 'route': 'Hyde Park Corner, Hyde Park -> Westminst', 'start_date': '2022-01-01 10:48:00+00:00', 'days_into_year': '0', 'service_due': '2022-02-01'}
+    {'bike_id': '3902', 'route': 'Park Lane , Hyde Park -> Horseferry Road', 'start_date': '2022-01-01 14:55:00+00:00', 'days_into_year': '0', 'service_due': '2022-02-01'}
+    {'bike_id': '5574', 'route': 'Hyde Park Corner, Hyde Park -> Wardour S', 'start_date': '2022-01-01 15:20:00+00:00', 'days_into_year': '0', 'service_due': '2022-02-01'}
+    ... 22666 rows
+monthly_summary.sql as translated (into nl_scratch_ch08): bytes_processed=264,660,456 bytes_billed=265,289,728 (253.0 MiB) slot_ms=26,440 elapsed_s=2.2 cache_hit=None
+refresh_procedure.sql as translated (into nl_scratch_ch08): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=1.8 cache_hit=None
+trips_monthly after the INSERT: bytes_processed=82,480 bytes_billed=10,485,760 (10.0 MiB) slot_ms=4 elapsed_s=0.2 cache_hit=False
+    10,310 rows, 11,027,519 trips
+CALL refresh_month('2022-06-01'): bytes_processed=30,861,224 bytes_billed=41,943,040 (40.0 MiB) slot_ms=12,281 elapsed_s=3.5 cache_hit=None
+June 2022 after the CALL: bytes_processed=164,960 bytes_billed=10,485,760 (10.0 MiB) slot_ms=20 elapsed_s=0.1 cache_hit=False
+    792 rows, 1,268,701 trips
+    REFUSED or FAILED: BadRequest: SQL_STATE_75000 at [your-project-id.nl_scratch_ch08.refresh_month:19:7]
+
+== 5. the traps: NULLs, case, integer division, rounding, time zones
+a literal NULL = NULL: REFUSED BadRequest: Operands of = cannot be literal NULL at [1:8]; reason: invalidQuery, location: query, message: Operands of = cannot be literal NULL at [1:8]
+a NULL column compared with itself, IS NULL, and '' IS NULL: {'eq': None, 'is_null': True, 'empty_is_null': False}
+concatenating a NULL: REFUSED BadRequest: Operands of || cannot be literal NULL at [1:63]; reason: invalidQuery, location: query, message: Operands of || cannot be literal NULL at [1:63]
+NOT IN with a NULL in the list: {'not_in': None}
+case: 'Hyde Park' = 'hyde park': {'plain': False, 'und_ci': True}
+integer division 7 / 2: {'slash': 3.5, 'div_fn': 3, 'cast_rounds': 4}
+rounding a half: {'r25': 3.0, 'rm25': -3.0, 'cast25': 3}
+time zones on the real history: bytes_processed=1,518,144 bytes_billed=10,485,760 (10.0 MiB) slot_ms=88 elapsed_s=0.2 cache_hit=False
+   2022-06-15: 47,235 trips by UTC date, 46,908 by London date (difference -327)
+   2022-12-15: 17,133 trips by UTC date, 17,133 by London date (difference +0)
+
+== 6. validating the move: source against copy
+validation query: bytes_processed=6,670,801,424 bytes_billed=6,671,040,512 (6.21 GiB) slot_ms=1,413,100 elapsed_s=4.6 cache_hit=False
+   source   rows 83,434,866  sum(duration) 109,105,314,858  first 2015-01-04 00:00:00+00:00  last 2023-01-15 23:59:00+00:00  distinct bikes 31,929  fingerprint 1454601450589465161
+   copy     rows 83,434,866  sum(duration) 109,105,314,858  first 2015-01-04 00:00:00+00:00  last 2023-01-15 23:59:00+00:00  distinct bikes 31,929  fingerprint 1454601450589465161
+the copy matches the source on every check
+
+== 7. what this lab ran and billed
+  24 jobs, billed 7.64 GiB; the translation service is free
+
+== 8. clean up
+scratch dataset nl_scratch_ch08 and gs://.../migration/ch08/1797550352/ removed

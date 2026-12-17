@@ -222,6 +222,71 @@ Surprises and exact errors:
 - Nothing was charged for the Write API (free up to 2 TiB a month); Pub/Sub moved about 0.6 MB (each message counted
   as at least 1 KB), inside its free 10 GiB.
 
+## Chapter 7: change data capture (NOT run: paid session)
+
+Not built or run in this session, as agreed: Datastream needs a source database. What the paid session will need,
+from the outline and the spike:
+- **Free part first (can run any time, no paid resource):** upserts and deletes through the Storage Write API into a
+  table with a primary key (`PRIMARY KEY (membership_id) NOT ENFORCED`) and `max_staleness` (for example `INTERVAL
+  15 MINUTE`), using the `_CHANGE_TYPE` pseudo-column (`UPSERT`, `DELETE`); then what CDC tables refuse (for example
+  DML while changes are pending, a table without a primary key, the default stream type requirements) and `APPENDS`
+  and `CHANGES` table functions. The data is ready: `northlight/gen.py` `membership_changes(day)` returns the day's
+  inserts, updates and deletes, and the memberships snapshots are loaded (chapter 5).
+- **Paid part:** a Cloud SQL for PostgreSQL instance in europe-west4 (smallest shared-core tier), flag
+  `cloudsql.logical_decoding=on`, a replication user, a publication and a logical replication slot, the memberships
+  and rentals tables filled from the generator; a Datastream source connection profile (IP allowlist or private
+  connectivity) and a BigQuery destination profile (the spike created one in europe-west4 in 2.5 minutes); a stream
+  in europe-west4 writing to a new `EU` dataset `northlight_cdc` (the spike's validate-only stream PASSED every
+  BigQuery check for `EU`); then inserts, updates and deletes in PostgreSQL and the time until they show in BigQuery.
+- APIs to enable for that session and disable after: `datastream.googleapis.com`, `sqladmin.googleapis.com` (check
+  whether already enabled first). Estimate from the outline: about GBP 1 for about 2 hours. Tear down: stream, both
+  profiles, Cloud SQL instance, the dataset, then disable the APIs.
+
+## Chapter 8: migrating a warehouse
+
+What ran (`labs/ch08/run.sh`, recorded 2026-12-17 23:32 UTC): four of Northlight's "old warehouse" reports written in
+Teradata SQL (`labs/ch08/old_reports/`) translated by the BigQuery Migration Service in batch through the bucket;
+the outputs (kept in `labs/ch08/translated/`) run on the real history; the interactive translation API; the traps;
+and the chapter 3 copy validated against its source. Everything created was deleted at the end.
+
+Measured:
+- **Batch translation** (location `eu`, task `Translation_Teradata2BQ`, default database set to the project): the
+  workflow **COMPLETED in 5 s**, task SUCCEEDED, four files out plus `batch_translation_report.csv` (38 findings: 4
+  ERROR `RelationNotFound`, 6 INFO `ExplicitCastOfUnknownOrErrorType`, 3 `OptimizationTransform`, 1
+  `NoTargetSupportForFeature` for the primary index, and file-quality lines). The errors say the translator had no
+  metadata for `northlight.trips_history` (no DDL or metadata dump was given); the translation still came out
+  usable, with `/* expression of unknown or erroneous type */` comments where a type was unknown. Giving it the
+  table's DDL or a metadata dump would remove them.
+- What it did: `SEL TOP 10` became `SELECT ... LIMIT 10`; `ZEROIFNULL(x)` became `coalesce(x, 0.0)`; `||` became
+  `concat(...)`; date minus date became `date_diff(..., DAY)`; `ADD_MONTHS` became `date_add(..., interval 1 MONTH)`;
+  `(NOT CASESPECIFIC) LIKE '%hyde park%'` became `upper(...) LIKE '%HYDE PARK%'`; `QUALIFY` stayed; `CREATE MULTISET
+  TABLE ... PRIMARY INDEX (start_station_id)` became `CREATE TABLE ... CLUSTER BY start_station_id` with
+  `DECIMAL(18,2)` as `NUMERIC(31, 2)`; `TRUNC(date, 'MM')` became `date_trunc(..., MONTH)`; the division became
+  `CAST(ROUND(sum(...) / NUMERIC '60.00', 2, 'ROUND_HALF_EVEN') as NUMERIC)`; the procedure became `CREATE OR REPLACE
+  PROCEDURE` with `ACTIVITY_COUNT` as `@@row_count`, and `SIGNAL SQLSTATE '75000' SET MESSAGE_TEXT = 'no trips for
+  this month'` became `RAISE USING MESSAGE = 'SQL_STATE_75000'`: **the message text was lost**.
+- **All four translations ran unchanged** on the real history (the summary table and procedure redirected to a
+  scratch dataset): busiest stations June 2022 (65 MiB billed; station 191, 11,527 trips, 38.6 minutes on average);
+  each bike's last 2022 trip from a Hyde Park station (782 MiB, 22,666 bikes); the monthly summary (253 MiB, 10,310
+  rows, 11,027,519 trips); `CALL refresh_month('2022-06-01')` (40 MiB, 3.5 to 4.5 s; 792 rows, 1,268,701 trips); a
+  month with no trips raised `SQL_STATE_75000 at [your-project-id.nl_scratch_ch08.refresh_month:19:7]`.
+- **Interactive translation API** (`v2alpha` `translateQuery`, location `eu`): refused with `FailedPrecondition:
+  Precondition check failed.` The console's interactive translator was not tried (needs a browser). Open question.
+- **Traps:** a literal `NULL = NULL` is refused at compile time ("Operands of = cannot be literal NULL"), and so is
+  `'text' || NULL` ("Operands of || cannot be literal NULL"); with a NULL column, `x = x` is NULL, `x IS NULL` true,
+  `'' IS NULL` false (unlike Oracle); `3 NOT IN (1, 2, NULL)` is NULL, not true; `'Hyde Park' = 'hyde park'` false,
+  true with `COLLATE(..., 'und:ci')`; `7 / 2` is 3.5 (FLOAT64), `DIV(7, 2)` 3, `CAST(7 / 2 AS INT64)` **4** (it
+  rounds, not truncates); `ROUND(2.5)` 3, `ROUND(-2.5)` -3 (half away from zero), `CAST(2.5 AS INT64)` 3.
+- **Time zones on the real history:** 15 June 2022: 47,235 trips by UTC date, 46,908 by London date (327 move to
+  another day); 15 December 2022: 17,133 both ways (London is on UTC in winter). Whether the public data's
+  `start_date` is true UTC or London wall-clock time stored as UTC is UNCONFIRMED (TfL's files carry local times);
+  the chapter should say so.
+- **Validation of the move** (source = the public table, copy = `trips_history`): rows 83,434,866, sum of durations
+  109,105,314,858 s, first start 2015-01-04 00:00, last 2023-01-15 23:59, 31,929 distinct bikes, and an XOR of
+  per-row `FARM_FINGERPRINT`s over the key columns: **identical on every check**. 6.21 GiB billed, 4.6 s (1.4 M
+  slot-ms).
+- Whole lab: 24 jobs, 7.64 GiB billed; the translation service is free.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a
@@ -233,5 +298,10 @@ Surprises and exact errors:
 4. Chapter 5: a Data Transfer Service run from Cloud Storage was not run. It needs a service account (create it,
    grant `bigquery.jobUser` on the project, `WRITER` on the dataset, `storage.objectViewer` on the bucket) or a
    console session. Run it once with the author's approval, or in the console, and record the run.
-5. The Marketplace listing's own licence text for `london_bicycles` (needs a signed-in console); TfL's terms are
+5. Chapter 8: the interactive translation API (`v2alpha translateQuery`) returned `FailedPrecondition`. Try the
+   console's interactive translator once, or drop the API from the chapter and show batch translation only.
+6. Chapter 8: is `start_date` in the public data true UTC or London wall-clock time? Check TfL's published CSVs
+   against the BigQuery rows for one BST day.
+7. Chapter 7: the free Write API CDC part can be run before the paid session (see chapter 7 above).
+8. The Marketplace listing's own licence text for `london_bicycles` (needs a signed-in console); TfL's terms are
    confirmed (spike).

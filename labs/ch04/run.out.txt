@@ -1,0 +1,87 @@
+
+== 1. stored in columns, compressed: logical and physical bytes
+trips_history: logical 10,275,732,558 bytes (9.57 GiB), physical 1,145,003,379 bytes (1.07 GiB), 9.0 to 1; active logical 10,275,732,558, long-term logical 0, time travel physical 0
+stations: logical 80,084 bytes (0.00 GiB), physical 29,987 bytes (0.00 GiB), 2.7 to 1; active logical 80,084, long-term logical 0, time travel physical 0
+region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: REFUSED Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have permission to query table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have permission to query table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE, or perhaps it does not exist.
+
+== 2. what each column costs to read (dry runs: free)
+column                             type        bytes a full scan reads  share
+rental_id                          INTEGER                 667,478,928    6.5%
+duration                           INTEGER                 667,322,232    6.5%
+duration_ms                        INTEGER                 667,322,232    6.5%
+bike_id                            INTEGER                 667,478,808    6.5%
+bike_model                         STRING                   70,615,014    0.7%
+end_date                           TIMESTAMP               667,322,232    6.5%
+end_station_id                     INTEGER                 662,986,896    6.5%
+end_station_name                   STRING                2,432,632,709   23.7%
+start_date                         TIMESTAMP               667,478,928    6.5%
+start_station_id                   INTEGER                 665,641,816    6.5%
+start_station_name                 STRING                2,433,941,427   23.7%
+end_station_logical_terminal       INTEGER                   1,837,112    0.0%
+start_station_logical_terminal     INTEGER                   1,837,112    0.0%
+end_station_priority_id            INTEGER                   1,837,112    0.0%
+SELECT * (all 14)                                       10,275,732,558  100.0%
+
+== 3. SELECT *, LIMIT, fewer columns, a partition, a cluster
+dry run, SELECT *: 10,275,732,558 bytes
+dry run, SELECT * ... LIMIT 10: 10,275,732,558 bytes
+dry run, SELECT * EXCEPT (the three name columns): 5,338,543,408 bytes
+dry run, SELECT bike_id, duration: 1,334,801,040 bytes
+dry run, SELECT bike_id, duration, one day (partition filter): 1,133,640 bytes
+dry run, SELECT bike_id, duration, one day, one station (partition + cluster): 1,511,520 bytes
+real run, SELECT * ... LIMIT 10 on the public table (not clustered): bytes_processed=10,275,732,558 bytes_billed=10,276,044,800 (9.57 GiB) slot_ms=95 elapsed_s=0.2 cache_hit=False
+real run 1, SELECT * ... LIMIT 10 on our copy (clustered): bytes_processed=5,843,207,619 bytes_billed=5,843,714,048 (5.44 GiB) slot_ms=52,210 elapsed_s=0.3 cache_hit=False
+real run 2, SELECT * ... LIMIT 10 on our copy (clustered): bytes_processed=5,731,892,541 bytes_billed=5,732,564,992 (5.34 GiB) slot_ms=47,051 elapsed_s=0.3 cache_hit=False
+real run, two columns, one day, one station: bytes_processed=1,511,520 bytes_billed=10,485,760 (10.0 MiB) slot_ms=8 elapsed_s=0.1 cache_hit=False
+  rows returned: 406
+
+== 4. the same question on the public table and on our copy
+public table (not partitioned) : bytes_processed=1,333,120,744 bytes_billed=1,333,788,672 (1.24 GiB) slot_ms=7,689 elapsed_s=0.3 cache_hit=False
+   answer: station 191, 11,527 rides
+our copy (partitioned, clustered): bytes_processed=20,299,216 bytes_billed=20,971,520 (20.0 MiB) slot_ms=274 elapsed_s=0.2 cache_hit=False
+   answer: station 191, 11,527 rides
+
+== 5. a real query's execution graph and the slots it used
+SELECT s.name AS station, COUNT(*) AS trips, APPROX_QUANTILES(t.duration, 2)[OFFSET(1)] AS median_s
+FROM `your-project-id.northlight.trips_history` AS t
+JOIN `your-project-id.northlight.stations` AS s ON s.id = t.start_station_id
+WHERE t.start_date >= TIMESTAMP '2022-01-01' AND t.start_date < TIMESTAMP '2023-01-01'
+GROUP BY station
+ORDER BY trips DESC
+LIMIT 5
+
+run: bytes_processed=264,690,054 bytes_billed=265,289,728 (253.0 MiB) slot_ms=18,540 elapsed_s=0.3 cache_hit=False
+  Hyde Park Corner, Hyde Park: 73,427 trips, median 1440 s
+  Albert Gate, Hyde Park: 45,748 trips, median 1380 s
+  Wellington Arch, Hyde Park: 41,710 trips, median 1260 s
+  Argyle Street, Kings Cross: 40,859 trips, median 900 s
+  Hop Exchange, The Borough: 39,684 trips, median 840 s
+average slots in use: slot_ms / elapsed_ms = 18,540 / 320 = 58
+
+the execution graph (stages in order):
+stage                        parallel   records read records written  shuffle out   slot ms  wait/read/compute/write (avg)
+S00: Input                          1            800             800      0.0 MiB        23  0.01/0.02/0.17/0.04
+S02: Build                          8            800               8      0.0 MiB       300  0.02/0.00/0.17/0.01
+S03: Join+                        376     11,030,519         193,140     94.7 MiB    16,314  0.03/0.03/0.26/0.03
+S04: Sort+                         20        193,140             100      0.0 MiB     1,854  0.01/0.00/0.74/0.01
+S05: Output                         1            100               5      0.0 MiB        47  0.02/0.00/0.10/0.02
+
+steps inside the first two stages:
+  S00: Input:
+    READ: $1:id, $2:name; FROM your-project-id.northlight.stations
+    WRITE: $1, $2; TO __stage00_output
+  S02: Build:
+    READ: $1, $2; FROM __stage00_output
+    BUILD_JOIN_TABLE: $93 := { { $1 }, { $2 } }
+    WRITE: $93; TO __stage02_output
+
+== 6. the result cache
+first run           : bytes_processed=350,819,424 bytes_billed=351,272,960 (335.0 MiB) slot_ms=21,341 elapsed_s=0.3 cache_hit=False
+same query again    : bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+one extra space     : bytes_processed=350,819,424 bytes_billed=351,272,960 (335.0 MiB) slot_ms=20,245 elapsed_s=0.2 cache_hit=False
+cache switched off  : bytes_processed=350,819,424 bytes_billed=351,272,960 (335.0 MiB) slot_ms=21,826 elapsed_s=0.2 cache_hit=False
+CURRENT_TIMESTAMP() : bytes_processed=357,658,704 bytes_billed=358,612,992 (342.0 MiB) slot_ms=24,215 elapsed_s=0.3 cache_hit=False
+  ... and again     : bytes_processed=357,658,704 bytes_billed=358,612,992 (342.0 MiB) slot_ms=22,374 elapsed_s=0.3 cache_hit=False
+
+== 7. what this lab billed
+lab ch04: 14 query jobs (1 from the cache), billed 25,253,904,384 bytes (23.52 GiB), 0.07 slot-hours. Dry runs are free and not listed.

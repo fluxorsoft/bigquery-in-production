@@ -1,0 +1,17 @@
+# Your settings and anything secret: never commit
+.env
+*.json.key
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated Northlight files before upload (the generator rebuilds them from the seed)
+out/
+
+# Your own lab runs (the recorded ones are labs/chNN/*.out.txt)
+my-*.txt

@@ -1,0 +1,11 @@
+google-cloud-bigquery==3.47.2
+google-cloud-bigquery-storage==2.44.0
+google-cloud-storage==3.18.2
+google-cloud-pubsub==2.44.1
+google-cloud-bigquery-datatransfer==3.24.0
+google-cloud-bigquery-migration==0.15.2
+google-cloud-billing-budgets==1.22.0
+bigframes==2.55.0
+pyarrow==26.0.1
+fastavro==1.14.0
+tzdata==2026.6

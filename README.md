@@ -59,10 +59,10 @@ The labs keep a small base for the whole book. At list prices (December 2026):
 
 | Resource | Size | A month |
 |---|---|---|
-| Datasets `northlight_landing`, `northlight` (EU, physical storage billing) | about 1.1 GiB physical | USD 0 inside the free 10 GiB (USD 0.05 without it) |
-| Bucket `<project>-northlight-raw` (europe-west4, Standard) | about 1.8 GiB | about USD 0.04 |
-| Streams `dock_status`, `vehicle_positions` (rows expire after 90 days) | under 1 MiB | USD 0 |
-| Budget `northlight-labs` | | free |
+| Dataset `northlight` (EU, physical storage billing): the real history, stations, generated trips, zones, vehicles, vans | 9.6 GiB logical, about 1.1 GiB physical | USD 0 inside the free 10 GiB (USD 0.05 without it) |
+| Dataset `northlight_landing` (EU, physical storage billing): payments, memberships, weather, vans' jobs, feedback, dock status and positions (the streams expire after 90 days) | under 13 MiB | USD 0 |
+| Bucket `<project>-northlight-raw` (europe-west4, Standard): the Parquet history and the generated files | 1.81 GiB | about USD 0.04 |
+| Budget `northlight-labs` (alerts only) | | free |
 
 Remove everything: `bash scripts/teardown_all.sh` lists what it would delete; `bash scripts/teardown_all.sh --yes`
 deletes it.

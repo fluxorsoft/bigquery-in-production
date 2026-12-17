@@ -37,4 +37,23 @@ bigquerydatatransfer, bigquerymigration, billingbudgets, cloudbilling, pubsub, s
 | ch08 queries (translations run, traps, validation; two runs) | about 7.6 GiB a run | 2026-12-17 23:31 | | 0 (free 1 TiB) |
 | ch08 scratch dataset `nl_scratch_ch08` (`trips_monthly`, procedure) | 10,310 rows | 2026-12-17 23:31 | 2026-12-17 23:33 | 0 |
 
-**Running total (estimate): USD 0 billed so far; the kept base costs about USD 0.04 a month.**
+**Totals (INFORMATION_SCHEMA.JOBS_BY_USER in `EU`, 2026-12-17 22:30 to 23:40 UTC, trial runs included):** 213
+query jobs billed **69.21 GiB** (6.8% of the free 1 TiB a month; USD 0.42 if the free tier had been used up), 4.4
+slot-hours on demand (not billed separately); 53 load jobs and 2 extract jobs billed 0. With the spike earlier the
+same evening, this month's queries in `EU` total 87.46 GiB. Legacy streaming inserts: about USD 0.00004.
+
+**Running total (estimate): about USD 0.00 billed (all inside free tiers; at most USD 0.01 with Cloud Storage
+pennies for the evening). Hard cap USD 2: not approached.**
+
+## What stays, and what it costs a month
+
+| Resource | Size (2026-12-17 23:40 UTC) | A month |
+|---|---|---|
+| Dataset `northlight` (EU, physical billing): `trips_history`, `stations`, `trips`, `zones`, `vehicles`, `vans` | 9.6 GiB logical, about 1.1 GiB physical | 0 inside the free 10 GiB; USD 0.05 without it |
+| Dataset `northlight_landing` (EU, physical billing): `payments_raw`, `memberships_snapshot`, `weather`, `rebalancing_jobs`, `feedback`, `dock_status`, `vehicle_positions` | 12.9 MiB logical, under 3 MiB physical | 0 |
+| Bucket `<project>-northlight-raw` (europe-west4, Standard, soft delete off) | 201 files, 1.81 GiB (`london_bicycles/` 1.78 GiB, `northlight/` 30.6 MiB) | USD 0.036 |
+| Budget `northlight-labs` (GBP 5, alerts only) | | 0 |
+| **Total** | | **about USD 0.04 a month** |
+
+Nothing else is left: no scratch dataset, topic, subscription, transfer config, migration workflow, service account
+or IAM grant (checked with `bash scripts/teardown_all.sh`, which lists without deleting).

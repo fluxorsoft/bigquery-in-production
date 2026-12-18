@@ -733,6 +733,44 @@ Exact errors:
 - DDL in a transaction: `Query error: DDL statements are not supported in a transaction, except for those creating
   or droping temporary tables or temporary functions. at [2:7]` (the spelling "droping" is BigQuery's).
 
+## Chapter 15: reading a query plan
+
+What ran (`labs/ch15/run.sh`, recorded 2026-12-18, ended 02:49 UTC, after trial runs; creates nothing): the busiest
+routes of 2021 (`busiest_pairs.sql`) read stage by stage from `job.query_plan`, then one change
+(`busiest_pairs_v2.sql`); skew made on purpose (`skew.sql`); self-joins (`explode_count.sql`, `explode.sql`,
+`explode_fixed.sql`); a window with no `PARTITION BY` (`global_order.sql`); what jobs report about optimisations;
+short queries with `JOB_CREATION_OPTIONAL`.
+
+Measured:
+- `busiest_pairs.sql` (trips 2021 joined twice to stations): processed 330.3 MiB, 40,197 slot-ms, 0.4 s, 7 stages.
+  The plan: two `Input` stages read the 800 stations, two `Build` stages make the join tables, **`S05: Join+` reads
+  10,824,409 records, writes 7,248,000, uses 34,885 of 39,453 slot-ms and shuffles 615.4 MiB**, `S06: Sort+` and
+  `S07: Output` finish. Busiest route: Aquatic Centre to Podium, Queen Elizabeth Olympic Park, 4,249 trips.
+- **One change** (aggregate on the two dock ids first, then join the names of the three routes left): same answer,
+  same 330.3 MiB, slot-ms median **23,394 against 38,868** (three runs each), shuffle 314.4 MiB against 615.6 MiB,
+  8 stages against 7. Bytes billed did not change; slot time fell by 40%: on demand the bill is the same, on
+  editions it is not.
+- **Skew** (`ROW_NUMBER()` over June to August 2021): partitioned by dock, longest partition 32,571 rows, 2,849
+  slot-ms, 0.9 s, 1 stage; with docks 1 to 300 forced into one partition, longest partition 1,425,524 rows, 10,456
+  slot-ms, 1.8 s, 3 stages, and the `Sort+` stage's **compute max 1,181 ms against an average of 25 ms (47 times)**.
+  No spill at this size.
+- **Self-joins** on the dock alone, 1 to 7 June 2022 (131,236,921 pairs from 264,623 trips): when only `COUNT(*)` is
+  asked, BigQuery did not build the pairs (156 slot-ms, one stage); asking for each pair's gap built them (3,337
+  slot-ms, compute max 2,184 ms); counting per dock first gave the same two numbers in 71 slot-ms. All billed the
+  10 MiB minimum: **a join that explodes costs slots, not bytes**.
+- **A window with no `PARTITION BY`** over 2022 (11,027,519 rows): 9 stages, 51,054 slot-ms, 3.6 s; the
+  `Repartition` stage ran on **1 parallel input** with compute max 4,558 ms. The same rows numbered per dock: 3
+  stages, 25,305 slot-ms, 0.3 s.
+- History-based optimisations: three runs of the same query each reported only `queryInfo.optimizationDetails =
+  {'optimizations': [{'enhanced_vectorization': 'applied'}]}` (also in `INFORMATION_SCHEMA.JOBS_BY_USER.query_info`);
+  no history-based optimisation was reported in this project in three runs. Whether the project has them turned on was not checked.
+- Short queries: with `Client(default_job_creation_mode="JOB_CREATION_OPTIONAL")`, `query_and_wait` returned the
+  answer with `job_id` None and a `query_id`; round trip from the laptop median 0.14 s against 0.30 s with a job.
+  Such queries do not appear in `INFORMATION_SCHEMA.JOBS_BY_USER` with the lab's label.
+- Whole lab: 24 query jobs billed 3.77 GiB, 0.12 slot-hours.
+
+Exact errors: none.
+
 ## Chapter 17: editions, slots and reservations
 
 What ran (`labs/ch17/run.sh`, recorded 2026-12-18 01:41 to 01:51 UTC after three trial runs): three heavy queries

@@ -188,3 +188,4 @@ names it, proven by the listing at the end of each recorded `run.out.txt`.
 | ch13 | Queries (four runs, the first with the 1.3 slot-hour `ST_CONTAINS` join) | 19.26 GiB billed in all, 3.45 slot-hours | about 02:25 | | 0 (free 1 TiB) |
 | ch14 | Dataset `nl_scratch_ch14` (dock zones, daily counts, routines; two runs) | under 1 MiB | 02:38 (first) | 02:47 (each run) | 0 |
 | ch14 | Queries, JavaScript and Python UDF calls on three rows (two runs) | 1.2 GiB billed in all | 02:38 | | 0 (free 1 TiB; Python UDF compute not separately read) |
+| ch15 | Queries only (trial runs and the recorded run) | 7.59 GiB billed in all | 02:44 | | 0 (free 1 TiB) |

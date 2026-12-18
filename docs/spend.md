@@ -224,3 +224,12 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Datasets `nl_scratch_ch25_core` and `nl_scratch_ch25_share` (authorised view, dataset and routine) | small | 02:19 | 02:24 | 0 |
 | Service accounts `nl-ch25-ops`, `nl-ch25-fares`, `nl-ch25-council` with Job User and Token Creator for the person running the lab | | 02:19 | 02:24 | 0 |
 | Queries | 100 MiB billed | 02:19 | | 0 |
+
+### Chapter 28: sharing and clean rooms
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Exchange `nl_ch28_exchange` (eu), listing, subscription and linked dataset | | 02:39 | 02:41 | 0 |
+| Data clean room `nl_ch28_clean_room` (europe-west4), listing, query template, subscription | | 02:39 | 02:41 | 0 |
+| Datasets `nl_scratch_ch28_share`, `_build` (EU) and `_ew4` (europe-west4) | 41.3 MiB in europe-west4 for 2 minutes | 02:39 | 02:41 | 0 |
+| Queries and one cross-location copy | 402 MiB billed | 02:39 | | 0 (USD 0.0024 at list price) |

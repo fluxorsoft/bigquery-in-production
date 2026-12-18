@@ -1261,6 +1261,44 @@ Measured:
   100 MiB billed in all (free tier; each refused query bills nothing, each small one the 10 MiB minimum).
 - Not run (no organisation in this project): VPC Service Controls; CMEK was not run either (concept section).
 
+## Chapter 28: sharing and clean rooms
+
+What ran (`labs/ch28/run.sh`, recorded 2026-12-18 02:39:51 to 02:41:58 UTC): a zone-by-day table of 2022 trips shared
+through BigQuery sharing (Analytics Hub): an exchange in `eu`, a listing, a subscription that makes a linked dataset
+(the council's side simulated in the same project, as in the spike). Then a data clean room in **europe-west4** (the
+spike proved an `EU` clean room delivers no data) over a zone-level June 2022 table copied from `EU`, a view with an
+aggregation threshold of 50 distinct bikes, the council's queries, and a query template.
+
+Measured (recorded run):
+- The shared table: 7,566 rows (zones, never docks), 169 MiB billed to build. Exchange, listing and subscription:
+  **linked dataset ready 2.9 s after subscribe**; type `LINKED`, `numBytes` 166,452, physical bytes not reported.
+- Read only: a DELETE and a CREATE TABLE in the linked dataset are refused: "... is a linked dataset. Linked datasets
+  are read-only". **A row added to the source was visible to the council 1.0 s later** (no copy, no refresh).
+- Clean room data: `zone_trips_2022_06`, 1,201,907 rows, 41.3 MiB, built in `EU` (49 MiB billed); **cross-location
+  copy `EU` to europe-west4: 43.6 s** (a copy job, run in `EU`, free).
+- The clean room's exchange read back with `singleSelectedResourceSharingRestriction` and
+  `singleLinkedDatasetPerCleanroom` true; the listing with `restrictDirectTableAccess` true. **Subscribing to the
+  listing alone is refused**: HTTP 400 "Subscribe listing under a data clean room exchange is not supported" (reason
+  `ANALYTICS_HUB_SHARING_ENVIRONMENT_NOT_SUPPORTED`); subscribing to the clean room as a whole works, the linked view
+  was there 2 s later.
+- The council's queries: zone to zone flows 776 groups (the biggest z-29 to z-29, 21,300 trips); flows by the hour
+  5,766 groups; **3 am flows 0 groups** (530 zone pairs at 3 am in the base table, none with 50 bikes). The owner's
+  check on the base table: 18,486 zone pair by hour groups, 5,766 with at least 50 distinct bikes, the same number
+  the council got.
+- Refused, exact: `SELECT *`: "You must use SELECT WITH AGGREGATION_THRESHOLD for this query because a privacy policy
+  has been set by a data owner."; a plain GROUP BY: "You must use SELECT WITH AGGREGATION_THRESHOLD or GROUP BY privacy
+  unit column because a privacy policy has been set by a data owner."; grouping by the bike: "You cannot GROUP BY
+  privacy unit column when using SELECT WITH AGGREGATION_THRESHOLD."
+- **Query template: created (DRAFTED), submitted (PENDING), then approve returned HTTP 404 "Requested entity was not
+  found."** The template stays PENDING and no routine appears in either dataset. Trial findings on the way: the
+  template's body must be `flows_from_zone(from_zone STRING) AS (...)`, not a `CREATE TABLE FUNCTION` ("Query
+  template routine name should be same as the template name."), and `primaryContact` must be the signed-in user
+  ("Primary contact must be the same as the authenticated user's email."). Approval by the same person who submitted
+  may be the cause (the API may expect a second party); not confirmed. Display names reject `:` and `,` ("Display
+  Name must contain only unicode letters, numbers, underscores, dashes, ampersands and spaces").
+- Jobs: EU 7 queries (2 refused) 238 MiB billed, europe-west4 9 queries (3 refused) 164 MiB, one copy; **402 MiB
+  billed, USD 0.0024 at list price**, 0 inside the free tier. Sharing and clean rooms cost nothing themselves.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

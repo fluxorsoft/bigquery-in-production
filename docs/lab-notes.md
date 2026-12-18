@@ -481,6 +481,62 @@ Surprises and exact errors:
   paid labs here then waited for "no QUERY assignment in EU" before starting.
 - AI.CLASSIFY, AI.IF, AI.SCORE and AI.AGG return no token counts; docs/spend.md estimates them from the characters.
 
+## Chapter 23: Spark and BigQuery
+
+What ran (`labs/ch23/run.sh`, recorded 2026-12-18 00:27 to 00:39 UTC, after two failed runs and one debug run, all
+torn down): a VPC network, subnet and firewall rule for serverless Spark; a scratch dataset, a lab bucket and the
+service account `nl-ch23-spark` with the least it needs; one serverless batch (Managed Service for Apache Spark,
+formerly Dataproc, runtime 2.3, europe-west4) reading the whole real history through the Spark BigQuery connector
+and writing one row per bike back; the same aggregation in SQL; a Spark connection in `EU` and a Spark stored
+procedure; then everything deleted. API enabled for this lab: `dataproc.googleapis.com` (2026-12-17 23:40 UTC; it
+was off). It was left enabled because the chapter 10 lab runs serverless Spark in the same project at the same time;
+disable it when both are done.
+
+Measured:
+- **The project had no VPC network at all**; serverless Spark needs a subnet in the batch's region with Private
+  Google Access and a firewall rule that lets the driver and executors talk. Network, subnet `10.23.0.0/24` and rule:
+  37 to 43 s to create. After a batch, the subnet stays "in use" for a while: the first clean-up's subnet delete
+  failed silently and left the network ("is already being used by ... subnetworks/nl-ch23-ew4"); deleting it by
+  hand a few minutes later worked, and the lab now retries (gone after 12 to 45 s).
+- Service account grants: `roles/dataproc.worker`, `roles/bigquery.jobUser`, `roles/bigquery.readSessionUser` on the
+  project; `BigQuery Data Viewer` on `northlight.trips_history` only; `WRITER` on the scratch dataset only; `Storage
+  Object Admin` on the lab bucket only. The staging bucket was named, so no `dataproc-*` bucket was made (listed: 0).
+- **The batch** (driver and executors at the defaults, `spark.dynamicAllocation.maxExecutors=2`): Spark 3.5.3,
+  runtime 2.3.46. **83,434,866 trips read in 12.7 s through 79 read streams** (four columns only:
+  `bike_id, duration, start_date, end_station_id`; the connector pushed `bike_id IS NOT NULL` down as a read-session
+  filter); **31,929 bikes aggregated in 36.9 s**; **written back with the direct method (Storage Write API) in 3.7
+  s; the job itself 57.4 s**. The batch was PENDING 69 s and RUNNING 78 s; **161 s from submit to finish** on the
+  wall clock. The debug run took 13.4 s to read, 39.3 s to aggregate and **122.4 s to write the same 31,929 rows**:
+  after the `groupBy` the data sat in 200 shuffle partitions, so the connector opened 200 write streams. With
+  `coalesce(4)` the write took 3.7 s. Worth a "What can go wrong" box.
+- Most ridden bikes in the real history: bike 12816 (6,451 trips, 3,309.7 hours, 2015-01-04 to 2023-01-15), 12581
+  (7,514 trips, 3,227.2 hours), 12904, 452, 4617. In BigQuery: 31,929 bikes, 83,434,851 trips (15 have no bike id),
+  30,307,029 ride hours, median 800.1 hours a bike.
+- **The same aggregation in SQL**: 1.24 GiB billed, **0.6 s**, 505 slot-seconds, same answer (31,929 bikes, top
+  3,309.7 hours). For a GROUP BY on BigQuery data, SQL wins; the chapter's "when Spark" table should say so.
+- `runtimeInfo.approximateUsage` of the batch was empty when read straight after it ended (no `milliDcuSeconds`), so
+  the DCU figure in docs/spend.md is estimated from the running time.
+- **Spark stored procedure in `EU`**: a Spark connection in `eu` was accepted (service account
+  `SERVICE_ACCOUNT[gcp-sa-bigquery-consp]`); granted Job User and Read Session User on the project, Data Viewer on
+  `northlight_landing.vehicle_positions`, WRITER on the scratch dataset; `CREATE PROCEDURE ... WITH CONNECTION ...
+  OPTIONS (engine = 'SPARK', runtime_version = '2.3') LANGUAGE PYTHON AS R"""..."""` in 0.6 s; **`CALL
+  battery_health()` took 244 s** (607,133 slot-ms in the debug run, 697,318 in the recording: billed at the Enterprise
+  pay-as-you-go rate whatever the project's pricing model). Result from 200 vehicles' positions: e-bikes lose 7.2% of
+  battery an hour on average (11 over 10% an hour), scooters 6.0% (10 flagged). The docs page does not list the
+  supported locations; `EU` worked.
+- Whole lab: 8 query jobs by the user, 1.24 GiB billed (the SQL comparison), the procedure's slot time as above.
+
+Surprises and exact errors:
+- **Grants to a new service account were not seen by BigQuery after 60 s.** First run (a brand-new account): the batch
+  failed in the connector's `count()` (the error text was not captured). Second run (the account deleted and made
+  again under the same name): `BigQueryException: Access Denied: Table your-project-id:northlight.trips_history:
+  Permission bigquery.tables.get denied on table your-project-id:northlight.trips_history (or it may not exist).` A
+  debug batch about 4 minutes after the grants, same account, worked. The lab now waits 60 s, and on a permission
+  error waits 180 s and submits once more (the recording did not need it). Worth a "What can go wrong" box: grant,
+  wait a few minutes, and do not recreate a service account under the same name in a hurry.
+- In the lab's first version, `gcloud dataproc batches submit` printed the Java stack trace but the lab filtered out
+  the line with the message; the lab now keeps lines with `"message"`, `denied` and `Caused by`.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

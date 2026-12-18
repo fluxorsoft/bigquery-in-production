@@ -1,0 +1,83 @@
+started 2026-12-18 00:26:52 UTC
+
+== 1. a network for serverless Spark: subnet with Private Google Access, internal firewall rule
+network nl-ch23-net, subnet nl-ch23-ew4 (europe-west4, 10.23.0.0/24, Private Google Access on), firewall nl-ch23-internal (all traffic inside the subnet, which Spark needs between driver and executors): 37 s
+
+== 2. scratch dataset, lab bucket, a service account with the least it needs
+dataset nl_scratch_ch23 (EU)
+bucket gs://your-project-id-nl-ch23 (europe-west4) with jobs/bike_wear.py
+service account nl-ch23-spark
+  project roles: roles/dataproc.worker, roles/bigquery.jobUser, roles/bigquery.readSessionUser
+  BigQuery Data Viewer on northlight.trips_history only (the table it reads)
+  WRITER on nl_scratch_ch23 only (where it writes)
+  Storage Object Admin on the lab bucket only (job file, staging)
+waiting 60 s for the grants to take effect
+
+== 3. the batch: the whole history through the connector, one row per bike back to BigQuery
+submitted batch nl-ch23-wear-1797553612 at 00:28:59 UTC (runtime 2.3)
+  Batch [nl-ch23-wear-1797553612] submitted.
+  Spark 3.5.3
+  26/12/18 00:30:34 INFO ReadSessionCreator: |creation a read session for table null, parameters: |selectedFields=[],|filter=[None]|snapshotTimeMillis[None]
+  26/12/18 00:30:35 INFO BigQueryDataSourceReaderContext: Got read session for GenericData{classInfo=[datasetId, projectId, tableId], {datasetId=northlight, projectId=your-project-id, tableId=trips_history}}: projects/your-project-id/locations/eu/sessions/CAISDEY2MXp4V0NCaGZqdBoCZXIaB3l1Z3JxZnY for application id: app-20261218003025561-0734
+  26/12/18 00:30:41 INFO ReadSessionCreator: |creation a read session for table null, parameters: |selectedFields=[duration,bike_id,end_station_id,start_date],|filter=[None]|snapshotTimeMillis[None]
+  26/12/18 00:30:41 INFO BigQueryDataSourceReaderContext: Got read session for GenericData{classInfo=[datasetId, projectId, tableId], {datasetId=northlight, projectId=your-project-id, tableId=trips_history}}: projects/your-project-id/locations/eu/sessions/CAISDFNwLUswTG5MUE5tZRoCZXIaB3l1Z3JxZnY for application id: app-20261218003025561-0734
+  read 83,434,866 trips through the Storage Read API in 12.7 s; 79 read streams
+  26/12/18 00:30:42 INFO ReadSessionCreator: |creation a read session for table null, parameters: |selectedFields=[duration,bike_id,end_station_id,start_date],|filter=[(`bike_id` IS NOT NULL)]|snapshotTimeMillis[None]
+  26/12/18 00:30:43 INFO BigQueryDataSourceReaderContext: Got read session for GenericData{classInfo=[datasetId, projectId, tableId], {datasetId=northlight, projectId=your-project-id, tableId=trips_history}}: projects/your-project-id/locations/eu/sessions/CAISDFdUQXJ6SlJMWEtlWRoCZXIaB3l1Z3JxZnY for application id: app-20261218003025561-0734
+  aggregated 31,929 bikes in 36.9 s
+  bike 12816: 6,451 trips, 3,309.7 hours, 2015-01-04 to 2023-01-15
+  bike 12581: 7,514 trips, 3,227.2 hours, 2015-01-06 to 2022-09-09
+  bike 12904: 7,009 trips, 3,181.8 hours, 2015-01-06 to 2022-09-09
+  bike 452: 6,128 trips, 3,175.8 hours, 2015-01-08 to 2022-09-07
+  bike 4617: 6,573 trips, 3,142.5 hours, 2015-01-04 to 2022-09-09
+  wrote 31,929 rows to nl_scratch_ch23.ch23_bike_wear (direct write) in 3.7 s; whole job 57.4 s
+  Batch [nl-ch23-wear-1797553612] finished.
+gcloud returned 0 after 161 s (submit to finish, wall clock)
+batch state SUCCEEDED; runtime version 2.3.46; created 00:29:02, ended 00:31:29 UTC
+  PENDING at 00:29:02
+  RUNNING at 00:30:11
+  approximate usage: 0.000 DCU-hours, 0.000 GB-hours of shuffle storage (milliDcuSeconds=None, shuffleStorageGbSeconds=None)
+ch23_bike_wear in BigQuery: 31,929 bikes, 83,434,851 trips, 30,307,029 ride hours, median 800.1 hours a bike
+  bike 12816: 6,451 trips, 3,309.7 hours, 1.128 h a day
+  bike 12581: 7,514 trips, 3,227.2 hours, 1.151 h a day
+  bike 12904: 7,009 trips, 3,181.8 hours, 1.135 h a day
+
+== 4. the same aggregation in SQL
+the same aggregation in SQL: bytes_processed=1,334,801,040 bytes_billed=1,334,837,248 (1.24 GiB) slot_ms=505,032 elapsed_s=0.6 cache_hit=False
+  31,929 bikes, top 3,309.7 hours
+
+== 5. a Spark stored procedure: battery health from telemetry
+Spark connection eu.nl-ch23-spark; its service account SERVICE_ACCOUNT[gcp-sa-bigquery-consp]
+  grants: BigQuery Job User and Read Session User (project), Data Viewer on vehicle_positions, WRITER on nl_scratch_ch23
+waiting 60 s for the grants to take effect
+CREATE PROCEDURE (engine SPARK): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.6 cache_hit=None
+CALL battery_health(): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=697,318 elapsed_s=243.6 cache_hit=None
+  wall clock 244 s
+  job statistics: total_slot_ms=697318 spark endpoints=no logging=no
+  ebike: 100 vehicles, battery falls 7.2% an hour on average, 11 flagged (over 10% an hour)
+  scooter: 100 vehicles, battery falls 6.0% an hour on average, 10 flagged (over 10% an hour)
+
+== 6. what this lab ran and billed
+  QUERY CREATE_PROCEDURE: 1 jobs, billed 0 MiB, slot time 0 s
+  QUERY SCRIPT: 3 jobs, billed 0 MiB, slot time 1,395 s
+  QUERY SELECT: 4 jobs, billed 1273 MiB, slot time 505 s
+  the batch's reads (Storage Read API) and writes (Storage Write API) are not query jobs
+
+== 7. clean up (and the listing that proves it)
+Spark batches labelled ch23 deleted: done
+Spark connection eu.nl-ch23-spark, its grants: done
+dataset nl_scratch_ch23 deleted: done
+service account nl-ch23-spark and its grants: done
+lab bucket deleted: done
+  subnet gone after 13 s
+network nl-ch23-net (firewall, subnet) deleted: done
+Spark batches labelled ch23 in europe-west4: []
+connections in eu named nl-ch23: []
+datasets named nl_scratch_ch23: []
+service accounts named nl-ch23: []
+project IAM members containing nl-ch23: 0
+buckets named *-nl-ch23: []
+networks named nl-ch23: []
+firewall rules named nl-ch23: []
+buckets named dataproc-* (made by the service if no staging bucket is given): 0
+ended 00:38:55 UTC

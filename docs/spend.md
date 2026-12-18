@@ -65,6 +65,16 @@ names it and deleted by the same run (trial runs included), proven by the listin
 | ch07 Storage Write API CDC writes (three runs) | about 6,200 rows a run | 00:00 | | 0 (free 2 TiB) |
 | ch07 queries (labelled, plus unlabelled polling) | about 0.5 GiB over three runs | 00:00 | | 0 (free 1 TiB) |
 | ch07 API `datastream.googleapis.com` | | enabled at 00:16 | disabled at 00:36 (in each run) | 0 |
+| ch10 connection `nl_ch10_conn` (EU) and its grant on the raw bucket (five runs) | | 2026-12-17 23:58 | 2026-12-18 00:18 (in each run) | 0 |
+| ch10 scratch dataset `nl_ch10_open` with the Iceberg table (five runs) | | 23:58 | 00:18 (in each run) | 0 |
+| ch10 Iceberg files in the raw bucket under `iceberg/nl_ch10/` (five runs) | up to 3.15 GiB for a few minutes | 23:58 | 00:18 (in each run) | under 0.001 |
+| ch10 queries: INSERT of the history, DML, checks (five runs) | about 25 GiB billed in all | 23:58 | | 0 (free 1 TiB) |
+| ch10 scratch bucket `<project>-nl-ch10-lake` (europe-west4, soft delete off; three runs) | 27 objects, 105 MiB (jars) | 23:59 | 00:18:38 | under 0.001 |
+| ch10 Lakehouse catalog `nl_ch10_lake` (primary location EU; three runs) | | 23:59:55 | 00:18:33 | 0 |
+| ch10 network `nl-ch10-net`, subnet, firewall (three runs) | | 00:00:48 | 00:18:45 | 0 |
+| ch10 service account `nl-ch10-spark` and its 3 project grants + 1 bucket grant (three runs) | | 00:00:50 | 00:18:40 | 0 |
+| ch10 serverless Spark batches (trial 4 and the recorded run) | 0.198 DCU-hours, 20 GB-hours shuffle each | 00:06:26, 00:14:45 | done at 00:08:42, 00:17:01 | 0.03 |
+| ch10 API `biglake.googleapis.com` | | enabled in each run | disabled at the end of each run | 0 |
 
 ## What stays, and what it costs a month
 

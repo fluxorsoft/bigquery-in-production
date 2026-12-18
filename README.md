@@ -52,6 +52,7 @@ single-region service in **europe-west4** (Netherlands). `docs/design.md` explai
 | 6 | `labs/ch06`: dock status through the Storage Write API (default, committed with offsets, pending), vehicle positions through a Pub/Sub BigQuery subscription, legacy streaming inserts and the streaming buffer | Lab | Free (pennies of Pub/Sub at most) | 2026-12-17 |
 | 7 | `labs/ch07`: upserts and deletes through the Storage Write API (`_CHANGE_TYPE`, primary key, `max_staleness`), what CDC refuses, `APPENDS` and `CHANGES`; a Cloud SQL for PostgreSQL (smallest) replicated by Datastream to `EU`, inserts, updates and deletes timed. Makes and deletes its own instance, profiles, stream and dataset | Lab | Paid, short (pennies; about 20 minutes) | 2026-12-18 |
 | 8 | `labs/ch08`: four Teradata reports through batch SQL translation, the translations run on the real history, the interactive API, the traps (NULLs, case, division, rounding, time zones), the history's move validated row for row | Practice | Free | 2026-12-17 |
+| 10 | `labs/ch10`: the real history as a BigQuery managed Iceberg table in the europe-west4 bucket (DML, time travel, `CLONE` refused, `EXPORT TABLE METADATA`); a Lakehouse runtime catalog with primary location `EU`, written by one serverless Spark batch through the Iceberg REST endpoint and read (and joined) by BigQuery. Makes and deletes its own catalog, bucket, network, service account and connection | Lab | Paid, short (about USD 0.02) | 2026-12-18 |
 
 ## What stays, and what it costs a month
 

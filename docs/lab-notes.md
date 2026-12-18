@@ -349,6 +349,94 @@ Measured:
   slot-ms).
 - Whole lab: 24 jobs, 7.64 GiB billed; the translation service is free.
 
+## Chapter 10: open tables, Iceberg and the Lakehouse runtime catalog
+
+What ran (`labs/ch10/run.sh`, recorded 2026-12-18 00:11 to 00:19 UTC after four trial runs): (a) the real history
+as a BigQuery managed Iceberg table in the europe-west4 raw-zone bucket from an `EU` dataset; (b) a Lakehouse runtime
+catalog with primary location `EU` over a europe-west4 scratch bucket, written by one serverless Spark batch and read
+by BigQuery; then everything deleted and listed.
+
+Measured, (a) BigQuery managed Iceberg table:
+- Connection `eu.nl_ch10_conn` (Cloud resource, `EU`); its service account got `roles/storage.objectAdmin` on the raw
+  bucket (removed at the end). The first bucket grant failed for a few seconds: `Service account ... does not
+  exist.` (propagation, as in the spike).
+- `CREATE TABLE ... WITH CONNECTION ... OPTIONS (file_format = 'PARQUET', table_format = 'ICEBERG', storage_uri =
+  'gs://<raw-bucket>/iceberg/nl_ch10/trips_iceberg')`, `CLUSTER BY start_station_id`, seven columns of the history.
+- **INSERT of the whole real history: 83,434,866 rows, 4.35 GiB billed, 3.0 s** (about 0.77 M slot-ms); 209 Parquet
+  data files, 1.63 GiB, in a clean run. `tables.get` reports `numRows` 0 and `numBytes` 0 for an Iceberg table
+  (the data is not BigQuery storage) and a `biglakeConfiguration` with `tableFormatVersion` 2 and
+  `metadataExportMode` MANUAL.
+- **A failed write leaves files behind.** In the recorded run the first INSERT was refused 2.5 minutes after the
+  grant (`Access Denied: BigQuery BigQuery: Permission denied while writing data. ... does not have
+  storage.objects.create access`), but it had already written part of its files: after the retry succeeded the
+  prefix held **399 data files, 3.11 GiB, for a 1.63 GiB table**. Orphaned files in your bucket cost storage until
+  something removes them; the chapter should say so (the lab deletes the whole prefix at the end).
+- UPDATE (DML) of 114 rows: 180 MiB billed, 2.8 s. Time travel `FOR SYSTEM_TIME AS OF` a time before the UPDATE
+  returned the old values (0 rows without an end station, against 114 after). The time must come from BigQuery's
+  clock (`CURRENT_TIMESTAMP()`): in a trial the laptop's clock gave a time before the INSERT and the query returned
+  0 trips.
+- Refused, exact: `CLONE`: `Cannot clone ... because it is BigQuery tables for Apache Iceberg.`; `CREATE SNAPSHOT
+  TABLE`: `Cannot snapshot ... because it is BigQuery tables for Apache Iceberg.`
+- `EXPORT TABLE METADATA FROM ...`: 1.4 s; writes `metadata/v<epoch>.metadata.json`, `version-hint.text` (and a
+  `v0.metadata.json`) beside the data.
+- Same question (June 2022, busiest station) on the Iceberg table: **1.21 GiB billed**, 37,857 slot-ms; on the native
+  partitioned and clustered `trips_history`: **20 MiB**, 242 slot-ms; same answer (station 191, 11,527 rides). The
+  Iceberg table is clustered but not partitioned, and BigQuery read about a full column scan of two columns.
+
+Measured, (b) Lakehouse runtime catalog, Spark and BigQuery (settles spike open item 3):
+- API `biglake.googleapis.com` enabled for the lab and disabled at the end; `dataproc.googleapis.com` was already
+  enabled (other work) and left on.
+- gcloud 560's `gcloud beta biglake iceberg catalogs create` has no primary-location flag; the REST call does:
+  `POST https://biglake.googleapis.com/iceberg/v1/restcatalog/extensions/projects/PROJECT/catalogs?iceberg-catalog-id=nl_ch10_lake&primary_location=EU`
+  with body `{"catalog-type": "CATALOG_TYPE_BIGLAKE", "credential-mode": "CREDENTIAL_MODE_END_USER",
+  "default-location": "gs://<lake-bucket>/warehouse"}`. Created in about 1 s. Read back: `storage-regions
+  ["europe-west4"]`, `replicas [{"region": "EU"}]`, `restricted-locations` = the default location. The Iceberg REST
+  `GET /v1/config?warehouse=bl://projects/PROJECT/catalogs/nl_ch10_lake` returns `prefix
+  projects/<number>/catalogs/nl_ch10_lake` and format-version 2 by default.
+- The catalog is **not listed** on the europe-west4 regional endpoint (`biglake.europe-west4.rep.googleapis.com`
+  returned an empty list) and `biglake.eu.rep.googleapis.com` does not resolve.
+- Network for Spark: network `nl-ch10-net`, subnet 10.10.0.0/24 in europe-west4 with Private Google Access, firewall
+  for internal traffic only; no public IPs, so the Iceberg jars come from Maven Central through the bucket
+  (`iceberg-spark-runtime-3.5_2.13-1.10.0.jar` 45.0 MiB, `iceberg-gcp-bundle-1.10.0.jar` 58.5 MiB; runtime 2.3 is
+  Spark 3.5 with Scala 2.13).
+- Service account `nl-ch10-spark`: project roles `dataproc.worker`, `biglake.editor`,
+  `serviceusage.serviceUsageConsumer` (for the `x-goog-user-project` header); `storage.objectAdmin` on the lake bucket
+  only. Creating it and its grants was allowed. The bucket grant failed once with `Service account ... does not
+  exist.` (propagation; retried after 10 s).
+- Batch properties (manual configuration, catalog named `lake`): `spark.sql.catalog.lake =
+  org.apache.iceberg.spark.SparkCatalog`, `.type = rest`, `.uri = https://biglake.googleapis.com/iceberg/v1/restcatalog`,
+  `.warehouse = bl://projects/PROJECT/catalogs/nl_ch10_lake`, `.header.x-goog-user-project = PROJECT`,
+  `.rest.auth.type = org.apache.iceberg.gcp.auth.GoogleAuthManager`, `.io-impl = org.apache.iceberg.gcp.gcs.GCSFileIO`,
+  `.rest-metrics-reporting-enabled = false`, `spark.sql.extensions =
+  org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions`; smallest batch: driver 4 cores, 2 executors of 4
+  cores, `maxExecutors` 2; runtime `2.3`; staging bucket = the lake bucket (so no Google-made staging bucket).
+- **The batch**: PENDING 84 s, RUNNING 52 s, SUCCEEDED 136 s after submit (Spark 3.5.3). It created namespace
+  `fleet` and table `fleet.telemetry` (`PARTITIONED BY (days(ts))`, format-version 2, zstd), appended 36,000 rows
+  (15.4 s) and 36,000 more (7.8 s): two snapshots, two Parquet files of about 468 KB each under
+  `warehouse/fleet/telemetry/<id>/data/ts_day=2026-12-17/`, plus metadata JSON and Avro manifests. Usage (known about
+  60 s after the batch ended): **0.198 DCU-hours, 20 GB-hours of shuffle storage, about USD 0.014**.
+- **BigQuery reads it from an `EU` job**: `SELECT ... FROM your-project-id.nl_ch10_lake.fleet.telemetry` (project.catalog.
+  namespace.table): 72,000 rows, the same figures Spark printed (ebike and scooter 36,000 each, 14.0 km/h, lowest
+  battery 13% and 11%), 10 MiB billed (2.3 MB processed), 0.6 s. A **JOIN with the native `EU` table
+  `northlight.vehicles`** worked (20 MiB billed): 3,616 e-bike and 4,983 scooter readings under 30% battery.
+- Refused, exact: BigQuery `INSERT` into the catalog table: `DML statements are only supported over tables that have
+  data stored in BigQuery. Unsupported table: your-project-id:nl_ch10_lake.fleet.telemetry` (the outline's "and back
+  (BigQuery write Preview)" did not work here; the Preview may need enrolment or a different table type). The same
+  `SELECT` from a **europe-west4** job: `Not found: Dataset your-project-id:nl_ch10_lake.fleet was not found in
+  location europe-west4`: with primary location `EU`, the catalog is visible to `EU` queries only.
+- Teardown order that worked: delete the batch record; drop the table through the Iceberg REST API (`DELETE
+  /v1/{prefix}/namespaces/fleet/tables/telemetry?purgeRequested=true`, HTTP 200) and the namespace (200); delete the
+  catalog (`DELETE .../extensions/projects/PROJECT/catalogs/nl_ch10_lake`); then the bucket (27 objects), grants,
+  service account, firewall, subnet, network, dataset, the Iceberg files in the raw bucket (411 objects with the
+  orphans), the bucket grant and the connection.
+- Whole recorded run: 15 labelled query jobs, 5.86 GiB billed.
+
+Surprises:
+- Spike open item 3 is **settled**: a Lakehouse runtime catalog with primary location `EU` over a europe-west4 bucket,
+  written by Spark through the Iceberg REST endpoint, is read by BigQuery from `EU` and joins `EU` tables.
+- A BigQuery managed Iceberg table writes in seconds but is read like an external table: about 60 times the bytes
+  of the native table for the same answer.
+
 ## Chapter 27: data quality, lineage and the catalog
 
 What ran (`labs/ch27/run.sh`, recorded 2026-12-17 23:58 to 2026-12-18 00:04 UTC, after two broken trial runs): the

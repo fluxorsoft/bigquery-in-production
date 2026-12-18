@@ -17,7 +17,7 @@ GCLOUD = shutil.which("gcloud.cmd") or shutil.which("gcloud") or "gcloud"
 
 
 class GcloudCredentials(google.auth.credentials.CredentialsWithQuotaProject):
-    """User credentials taken from gcloud; refreshed every 45 minutes."""
+    """User credentials taken from gcloud; refreshed before the token expires (at most every 45 minutes)."""
 
     def __init__(self, quota_project_id=None):
         super().__init__()
@@ -25,7 +25,17 @@ class GcloudCredentials(google.auth.credentials.CredentialsWithQuotaProject):
 
     def refresh(self, request):
         self.token = subprocess.check_output([GCLOUD, "auth", "print-access-token"], text=True).strip()
-        self.expiry = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + datetime.timedelta(minutes=45)
+        # gcloud may hand back a cached token that expires soon: ask Google how long this one has left
+        left = 45 * 60
+        try:
+            import requests
+            r = requests.get("https://oauth2.googleapis.com/tokeninfo", params={"access_token": self.token},
+                             timeout=30)
+            left = min(left, int(r.json().get("expires_in", left)) - 60)
+        except Exception:      # noqa: BLE001 fall back to the 45 minutes
+            pass
+        self.expiry = (datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+                       + datetime.timedelta(seconds=max(left, 60)))
 
     def with_quota_project(self, quota_project_id):
         return GcloudCredentials(quota_project_id)

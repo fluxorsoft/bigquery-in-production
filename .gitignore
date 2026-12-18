@@ -6,6 +6,7 @@
 
 # Python
 .venv/
+.venv-beam/
 __pycache__/
 *.pyc
 .pytest_cache/

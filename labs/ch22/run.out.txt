@@ -1,0 +1,91 @@
+
+== 1. the Dataflow API
+APIs on: dataflow.googleapis.com (enabled by this lab: none; disabled at the end)
+
+== 2. a dataset with two tables, a topic and subscription, a scratch bucket, the zone lookup
+dataset nl_ch22_stream (EU): tables dock_status_zoned and zone_minute
+zone lookup for the pipeline: 797 docks in 30 zones
+topic nl-ch22-dock-status and pull subscription nl-ch22-dock-status-df (retention 1 hour) at 01:05:35 UTC
+bucket gs://<project>-nl-ch22-dataflow in europe-west4 for staging and temp files (soft delete off)
+
+== 3. a subnet for the worker: Private Google Access, no public IP
+network nl-ch22-net, subnet nl-ch22-subnet 10.22.0.0/24 with Private Google Access, firewall nl-ch22-allow-internal (tcp 12345-12346 between workers only); workers get no public IP
+
+== 4. a service account for the worker, with the least it needs
+service account nl-ch22-dataflow created
+  project grant, try 1: HTTP 400 {"error": {"code": 400, "message": "Service account SERVICE_ACCOUNT[your-project-id] does not exist.", "status": "INVALID_ARGUMENT"}}
+  project: roles/dataflow.worker (the only project-level role)
+  dataset nl_ch22_stream: WRITER (BigQuery Data Editor) on this dataset only
+  subscription nl-ch22-dock-status-df: pubsub.subscriber and pubsub.viewer
+  scratch bucket: storage.objectAdmin
+
+== 5. the Beam pipeline, submitted to Dataflow
+Beam 2.78.0: job nl-ch22-dock-zones-1797555916 submitted in 106 s at 01:08:59 UTC; e2-standard-2, 1 worker, autoscaling off, Streaming Engine, no public IP
+
+== 6. dock status into Pub/Sub, every dock every 5 s, while the job runs
+  +2 s: job JOB_STATE_PENDING
+  +13 s: job JOB_STATE_RUNNING
+  +  56 s: published 9,564; in BigQuery 0 rows
+  + 116 s: published 19,128; in BigQuery 0 rows
+  + 176 s: published 28,692; in BigQuery 977 rows, newest reading 16 s old, 0 zone-minute rows
+  + 236 s: published 38,256; in BigQuery 37,459 rows, newest reading 6 s old, 90 zone-minute rows
+  + 296 s: published 47,820; in BigQuery 47,023 rows, newest reading 6 s old, 150 zone-minute rows
+  + 356 s: published 57,384; in BigQuery 56,595 rows, newest reading 1 s old, 180 zone-minute rows
+  + 416 s: published 66,948; in BigQuery 66,156 rows, newest reading 1 s old, 210 zone-minute rows
+  + 476 s: published 76,512; in BigQuery 75,722 rows, newest reading 1 s old, 240 zone-minute rows
+  + 536 s: published 86,076; in BigQuery 85,279 rows, newest reading 6 s old, 240 zone-minute rows
+  + 596 s: published 95,640; in BigQuery 94,848 rows, newest reading 1 s old, 285 zone-minute rows
+  + 656 s: published 105,204; in BigQuery 104,407 rows, newest reading 6 s old, 300 zone-minute rows
+  + 716 s: published 114,768; in BigQuery 113,971 rows, newest reading 6 s old, 330 zone-minute rows
+  + 776 s: published 124,332; in BigQuery 123,535 rows, newest reading 6 s old, 390 zone-minute rows
+  + 836 s: published 133,896; in BigQuery 133,099 rows, newest reading 6 s old, 420 zone-minute rows
+  + 896 s: published 143,460; in BigQuery 142,666 rows, newest reading 1 s old, 450 zone-minute rows
+  + 956 s: published 153,024; in BigQuery 152,227 rows, newest reading 6 s old, 476 zone-minute rows
+  +1016 s: published 162,588; in BigQuery 161,791 rows, newest reading 6 s old, 510 zone-minute rows
+  +1076 s: published 172,152; in BigQuery 171,355 rows, newest reading 6 s old, 540 zone-minute rows
+  +1136 s: published 181,716; in BigQuery 180,919 rows, newest reading 6 s old, 570 zone-minute rows
+  +1196 s: published 191,280; in BigQuery 190,483 rows, newest reading 6 s old, 600 zone-minute rows
+published 191,280 messages (797 docks every 5 s for 20 minutes) = 160 messages a second
+  freshness (now minus the newest reading in BigQuery), sampled once a minute: median 6 s, worst 16 s
+
+== 7. throughput and latency, from the rows themselves
+rows written by the pipeline: bytes_processed=6,571,872 bytes_billed=10,485,760 (10.0 MiB) slot_ms=3,446 elapsed_s=0.6 cache_hit=False
+  191,280 rows for 191,280 messages published (191,280 distinct dock readings; at-least-once may repeat a row), 30 zones, 0 without a zone
+  Pub/Sub publish to the pipeline's ParDo: median 1,711 ms, p90 70,380 ms, p99 174,840 ms
+  throughput: 18 minutes with rows; a full minute carried 9,564 to 9,564 rows (159 rows a second)
+1-minute zone windows: bytes_processed=17,280 bytes_billed=10,485,760 (10.0 MiB) slot_ms=29 elapsed_s=0.2 cache_hit=False
+  630 zone-minute rows over 21 windows, 191,280 readings counted; a window was emitted 11.5 s (median) to 165.0 s (p99) after it ended (the watermark)
+  zones with the most empty-dock readings: Ivybridge 572 (avg 9.4 bikes); Copperfield 476 (avg 13.9 bikes); Rookwood 476 (avg 12.1 bikes)
+  job metrics: CurrentVcpuCount 2, TotalDcuUsage 0, TotalGpuTime 0, TotalHyperdiskBalancedIopsUsage 0, TotalHyperdiskBalancedThroughputUsage 0, TotalHyperdiskBalancedUsage 0, TotalMemoryUsage 10332362, TotalPdUsage 37838, TotalSeCuUsage 0.07354414085920488, TotalShuffleDataProcessed 0, TotalSsdUsage 0, TotalStreamingDataProcessed 0.0934103149920702, TotalVcpuTime 2522
+
+== 8. drain the job: finish what is in flight, then stop
+drain requested at 01:30:55 UTC: HTTP 200
+  +1 s: JOB_STATE_DRAINING
+  +125 s: JOB_STATE_DRAINED
+
+== 9. what it cost
+job lived 24 minutes (submitted to stopped); metrics: 0.734 vCPU-hours, 2.94 GB-hours of memory, 11.0 GB-hours of disk, 0.077 Streaming Engine compute units, 0.093 GB of streaming data processed
+  at list prices: workers USD 0.0691 (vCPU USD 0.0759/h, memory USD 0.004268/GB-h, disk) + Streaming Engine USD 0.0072 (USD 0.093 a compute unit) = USD 0.0762
+
+== 10. tear down, then list what is left
+subscription deleted
+topic deleted
+bucket gs://<project>-nl-ch22-dataflow deleted (3 objects)
+project grant for nl-ch22-dataflow removed: HTTP 200
+service account nl-ch22-dataflow deleted
+firewall deleted
+subnet deleted
+network deleted
+dataset nl_ch22_stream deleted
+active Dataflow jobs in europe-west4: []
+dataflow API: ENABLED
+topics named nl-ch22*: []
+subscriptions named nl-ch22*: []
+bucket nl-ch22-dataflow: none
+networks named nl-ch22*: []
+firewalls named nl-ch22*: []
+subnets named nl-ch22*: []
+VM instances named nl-ch22*: []
+service accounts named nl-ch22*: []
+project IAM members containing nl-ch22: []
+datasets named nl_ch22*: []

@@ -13,9 +13,11 @@ network from the laptop and vary between runs; bytes billed do not.
   project number, organisation, billing account, email addresses (service agents become `SERVICE_ACCOUNT[...]`)
   and home paths for placeholders. `scripts/check_outputs.sh` refuses a commit that still carries any of them.
 - Credentials: the labs take a token from `gcloud auth print-access-token` under the configuration named in `.env`
-  (`northlight/clients.py`), refreshed every 45 minutes, so they never pick up Application Default Credentials by
-  surprise. The `bq` command-line tool is not used in the recorded runs (it is broken on the machine that recorded
-  them); every step is Python or gcloud. The chapter text can still show `bq` commands, but they were NOT run here:
+  (`northlight/clients.py`), refreshed at most every 45 minutes, so they never pick up Application Default Credentials by
+  surprise. gcloud can return a cached token that has only minutes left, so `refresh` asks
+  `oauth2.googleapis.com/tokeninfo` how long it has (`expires_in`) and refreshes 60 s before that (found by the
+  chapter 22 lab, whose publisher runs for 20 minutes). The `bq` command-line tool is not used in the recorded runs
+  (it is broken on the machine that recorded them); every step is Python or gcloud. The chapter text can still show `bq` commands, but they were NOT run here:
   see the open questions.
 - Every query job carries the label `lab=chNN`, so `INFORMATION_SCHEMA.JOBS_BY_USER` adds up what a lab billed.
   Every lab ends with that summary.
@@ -436,6 +438,68 @@ Surprises:
   written by Spark through the Iceberg REST endpoint, is read by BigQuery from `EU` and joins `EU` tables.
 - A BigQuery managed Iceberg table writes in seconds but is read like an external table: about 60 times the bytes
   of the native table for the same answer.
+
+## Chapter 22: Apache Beam and Dataflow
+
+What ran (`labs/ch22/run.sh`, recorded 2026-12-18 01:05 to 01:35 UTC after four trial runs): a Python Beam
+streaming pipeline on Dataflow (europe-west4) reads dock status from a Pub/Sub subscription, adds each dock's zone
+(a side lookup of 797 docks in 30 zones), writes every reading to BigQuery (`EU`) through the Storage Write API and,
+in 1-minute fixed windows, writes per-zone counts to a second table. The laptop publishes every dock every 5 s for
+20 minutes; then the job is drained, the cost read from the job metrics, and everything deleted and listed.
+
+Setup that worked:
+- Beam **2.78.0** (`requirements-beam.txt`, its own venv `.venv-beam`; the labs' venv is not touched). The Storage
+  Write API sink in the Python SDK is a cross-language transform: submitting the job starts a Java expansion service
+  on your machine, so a JDK is needed (Java 21 here, `BQP_JAVA_HOME` in `.env`). Submitting took **106 s** (download
+  of the expansion service jar the first time, staging of the SDK).
+- Worker: one `e2-standard-2`, autoscaling off (`autoscaling_algorithm=NONE`, `max_num_workers=1`), 30 GB disk,
+  Streaming Engine on, **no public IP** (`use_public_ips=False`) on a lab subnet `nl-ch22-subnet` 10.22.0.0/24 with
+  Private Google Access, firewall `nl-ch22-allow-internal` (tcp 12345-12346 between workers only).
+- Service account `nl-ch22-dataflow`: **one project role, `roles/dataflow.worker`**; `WRITER` on the lab dataset
+  only; `pubsub.subscriber` + `pubsub.viewer` on the one subscription; `storage.objectAdmin` on the scratch bucket.
+  Creating it and the grants was allowed. The project grant failed once right after creation (`Service account ...
+  does not exist.`, propagation; retried).
+- The job is built with the laptop's gcloud token (`google.auth.default` replaced by the labs' credentials), never
+  Application Default Credentials. The workers use the service account.
+
+Measured (recorded run, job `nl-ch22-dock-zones-1797555916`):
+- PENDING to RUNNING in 13 s after submission was accepted; the first rows reached BigQuery about 3 minutes after
+  publishing began (worker start-up), then kept pace: **freshness (now minus newest reading in BigQuery), sampled
+  each minute: median 6 s, worst 16 s**.
+- **191,280 messages published (160 a second), 191,280 rows in BigQuery, all distinct**, 30 zones, 0 without a zone.
+  The sink ran `use_at_least_once=True` (the cheaper Write API default stream): no duplicates showed up in this run,
+  but the chapter must say at-least-once may repeat a row.
+- Pub/Sub publish time to the pipeline's ParDo: **median 1.7 s**, p90 70 s, p99 175 s (the tail is the backlog
+  built up while the worker started). A full minute carried 9,564 rows (159 rows a second).
+- Windows: **630 zone-minute rows over 21 windows**, all 191,280 readings counted; a window was written **11.5 s
+  (median) to 165 s (p99) after it ended** (the watermark from Pub/Sub publish times).
+- Drain: requested 01:30:55, `JOB_STATE_DRAINING` after 1 s, **`JOB_STATE_DRAINED` after 125 s**.
+- Job metrics: the job lived 24 minutes; 0.734 vCPU-hours, 2.94 GB-hours of memory, 11.0 GB-hours of disk, **0.077
+  Streaming Engine compute units** (`TotalSeCuUsage`), 0.093 GB of streaming data. At list prices: workers USD 0.069
+  + Streaming Engine USD 0.007 = **USD 0.076 for the recorded job** (about USD 0.19 an hour for this one-worker
+  stream). `TotalDcuUsage` was 0 (that metric is for Dataflow Prime).
+
+Failed in the trial runs, exact (each fixed in the recorded code):
+- Run 1: `timestamp_attribute` on `ReadFromPubSub` makes Dataflow create a second "watermark tracking" subscription:
+  `Creating watermark tracking pubsub subscription projects/P/subscriptions/nl-ch22-dock-status-df__df_internal... to
+  topic projects/P/topics/nl-ch22-dock-status failed with error: User not authorized to perform this action.` The
+  worker account would need `pubsub.subscriptions.create` on the project (or the topic) for that. The lab keeps the
+  least privilege and drops `timestamp_attribute`: the Pub/Sub publish time is the event time (the reading time is
+  still a column). Good material for the chapter's event-time section.
+- Run 2: `No module named 'dock_zones'` on the worker: the pipeline's own module is not on the worker. Fixed with
+  `cloudpickle.register_pickle_by_value(dock_zones)` (the alternative is `--setup_file` or a custom container).
+- Run 3: `'DatetimeWithNanoseconds' object has no attribute 'to_utc_datetime' [while running 'Add zone-ptransform-73']`:
+  the Write API sink wants Beam `Timestamp` objects for `TIMESTAMP` fields, not Python datetimes. Fixed; tested on the
+  DirectRunner first.
+- Run 4: after about 15 minutes the laptop's publisher got `401 Request had invalid authentication credentials ...
+  [reason: "ACCESS_TOKEN_TYPE_UNSUPPORTED"`: gcloud had handed back a cached token that expired soon, and the labs
+  assumed 45 minutes. Fixed in `northlight/clients.py` (see "All labs").
+- Each trial job was cancelled (REST `requestedState: JOB_STATE_CANCELLED`) and the trap's teardown ran and listed
+  clean.
+
+Surprises:
+- The Storage Write API from Python Beam needs Java on the machine that submits the job.
+- With least privilege, `timestamp_attribute` does not work: the chapter should explain the hidden subscription.
 
 ## Chapter 27: data quality, lineage and the catalog
 

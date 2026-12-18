@@ -1,0 +1,4 @@
+# Chapter 22 only: Apache Beam in its own environment (its pins differ from the labs' requirements.txt)
+# python -m venv .venv-beam, then .venv-beam/bin/pip install -r requirements-beam.txt (on Windows: .venv-beam\Scripts\pip)
+# The Storage Write API sink in Beam Python runs a Java expansion service: Java 11 or later, JAVA_HOME set.
+apache-beam[gcp]==2.78.0

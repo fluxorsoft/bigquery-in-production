@@ -75,6 +75,16 @@ names it and deleted by the same run (trial runs included), proven by the listin
 | ch10 service account `nl-ch10-spark` and its 3 project grants + 1 bucket grant (three runs) | | 00:00:50 | 00:18:40 | 0 |
 | ch10 serverless Spark batches (trial 4 and the recorded run) | 0.198 DCU-hours, 20 GB-hours shuffle each | 00:06:26, 00:14:45 | done at 00:08:42, 00:17:01 | 0.03 |
 | ch10 API `biglake.googleapis.com` | | enabled in each run | disabled at the end of each run | 0 |
+| ch22 Dataflow job, trial 1 (watermark subscription refused; cancelled) | 1 x e2-standard-2, Streaming Engine | 2026-12-18 00:07:18 | about 00:14 | 0.02 |
+| ch22 Dataflow job, trial 2 (module missing on the worker; cancelled) | same | 00:19:41 | about 00:25 | 0.02 |
+| ch22 Dataflow job, trial 3 (timestamp type; cancelled) | same | 00:32:04 | about 00:37 | 0.02 |
+| ch22 Dataflow job, trial 4 (publisher token expired; cancelled) | same | 00:43:40 | about 01:02 | 0.06 |
+| ch22 Dataflow job `nl-ch22-dock-zones-1797555916` (recorded run, drained) | 0.734 vCPU-h, 2.94 GB-h memory, 11.0 GB-h disk, 0.077 Streaming Engine units | 01:08:59 | drained 01:32:58 | 0.076 |
+| ch22 network `nl-ch22-net`, subnet, firewall (five runs) | | 00:05 (first) | 01:34 (each run) | 0 |
+| ch22 service account `nl-ch22-dataflow`, 1 project grant + dataset, subscription, bucket grants (five runs) | | 00:05 (first) | 01:34 (each run) | 0 |
+| ch22 scratch bucket `<project>-nl-ch22-dataflow` (europe-west4, soft delete off; five runs) | staging and temp files (3 objects at teardown in the recorded run) | 00:05 (first) | 01:34 (each run) | under 0.001 |
+| ch22 topic `nl-ch22-dock-status` and subscription (five runs) | 191,280 messages in the recorded run | 00:05 (first) | 01:34 (each run) | 0 (free 10 GiB) |
+| ch22 Storage Write API (at-least-once stream) and scratch dataset `nl_ch22_stream` | about 200,000 rows a run, under 30 MiB | 00:05 (first) | 01:34 (each run) | 0 (free 2 TiB) |
 
 ## What stays, and what it costs a month
 

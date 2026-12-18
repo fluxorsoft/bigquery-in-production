@@ -1,0 +1,76 @@
+
+== 1. a scratch dataset
+scratch dataset nl_scratch_ch13 in EU
+
+== 2. 2021 three times: no layout, partitioned by day, partitioned by day and clustered by zone and dock
+dock_zone.sql: each dock's zone, once: bytes_processed=23,460 bytes_billed=20,971,520 (20.0 MiB) slot_ms=5,832 elapsed_s=0.7 cache_hit=False
+CTAS trips_plain (no layout): bytes_processed=606,003,384 bytes_billed=606,076,928 (578.0 MiB) slot_ms=121,343 elapsed_s=2.2 cache_hit=False
+CTAS trips_by_day (PARTITION BY DATE(start_date)): bytes_processed=606,003,384 bytes_billed=606,076,928 (578.0 MiB) slot_ms=224,146 elapsed_s=3.5 cache_hit=False
+CTAS trips_by_day_zone (PARTITION BY DATE(start_date), CLUSTER BY start_zone_id, start_station_id): bytes_processed=606,003,384 bytes_billed=606,076,928 (578.0 MiB) slot_ms=298,929 elapsed_s=4.2 cache_hit=False
+  trips_plain        10,821,289 rows, 639.8 MiB, partitioning None, clustering None
+  trips_by_day       10,821,289 rows, 639.8 MiB, partitioning DAY, clustering None
+  trips_by_day_zone  10,821,289 rows, 639.8 MiB, partitioning DAY, clustering ['start_zone_id', 'start_station_id']
+INFORMATION_SCHEMA.PARTITIONS: bytes_processed=10,485,760 bytes_billed=10,485,760 (10.0 MiB) slot_ms=472 elapsed_s=0.3 cache_hit=False
+  trips_by_day_zone: 365 partitions, 6,195 to 56,194 rows each, 1.8 MiB on average
+  northlight.trips_history: 2,916 daily partitions (2015 to 2023)
+
+== 3. pruning: the same question on each layout, and the same filter written four ways
+one zone, one week (q_zone_week.sql), 3 runs each, cache off:
+  trips_plain                                processed  227.0 MiB  billed  228.0 MiB  slot_ms median    1,810  elapsed median 0.3 s
+                                             dry run estimate 227.0 MiB
+  trips_by_day                               processed    6.7 MiB  billed   10.0 MiB  slot_ms median       94  elapsed median 0.1 s
+                                             dry run estimate 6.7 MiB
+  trips_by_day_zone                          processed    6.4 MiB  billed   10.0 MiB  slot_ms median       96  elapsed median 0.1 s
+                                             dry run estimate 6.7 MiB
+  same answer from all three: True; busiest hour 18:00, 1,487 trips
+the same week on trips_by_day_zone, written four ways:
+  TIMESTAMP range on start_date              processed    4.1 MiB  billed   10.0 MiB  slot_ms median       65  elapsed median 0.1 s
+                                             dry run 4.3 MiB, answer 13,056
+  DATE(start_date) BETWEEN                   processed    4.1 MiB  billed   10.0 MiB  slot_ms median       40  elapsed median 0.2 s
+                                             dry run 4.3 MiB, answer 13,056
+  FORMAT_TIMESTAMP(...) BETWEEN              processed    4.1 MiB  billed   10.0 MiB  slot_ms median       58  elapsed median 0.3 s
+                                             dry run 4.3 MiB, answer 13,056
+  range from a subquery                      processed    4.1 MiB  billed   10.0 MiB  slot_ms median       43  elapsed median 0.1 s
+                                             dry run 4.3 MiB, answer 13,056
+
+== 4. require_partition_filter
+ALTER TABLE ... require_partition_filter = TRUE: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+no filter on start_date: REFUSED BadRequest: Cannot query over table 'your-project-id.nl_scratch_ch13.trips_by_day_zone' without a filter over column(s) 'start_date' that can be used for partition elimination; reason: invalidQuery, location: query, message: Cannot query over table 'your-project-id.nl_scratch_ch13.trips_by_day_zone' without a fil
+with a filter on start_date: bytes_processed=9,223,802 bytes_billed=10,485,760 (10.0 MiB) slot_ms=318 elapsed_s=0.3 cache_hit=False
+a filter that names start_date but prunes nothing: bytes_processed=148,681,008 bytes_billed=148,897,792 (142.0 MiB) slot_ms=26,467 elapsed_s=0.6 cache_hit=False
+
+== 5. ingestion-time and integer-range partitions; the limits
+CREATE TABLE ... PARTITION BY _PARTITIONDATE (ingestion time): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+INSERT without a column list: REFUSED BadRequest: Omitting INSERT target column list is unsupported for ingestion-time partitioned table your-project-id.nl_scratch_ch13.dock_readings_ingest; reason: invalidQuery, location: query, message: Omitting INSERT target column list is unsupported for ingestion-time partitioned table your-project-id.nl_scratch
+INSERT with a column list (lands in today's partition): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=166 elapsed_s=0.7 cache_hit=False
+INSERT naming _PARTITIONTIME (a past day): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=334 elapsed_s=0.8 cache_hit=False
+  2026-12-01: 1 rows, 2026-12-18: 2 rows
+CTAS ... PARTITION BY RANGE_BUCKET(start_station_id, 0 to 1000 by 50): bytes_processed=670,919,918 bytes_billed=671,088,640 (640.0 MiB) slot_ms=94,781 elapsed_s=3.1 cache_hit=False
+  17 partitions: 0=663,261, 100=786,559, 150=818,704, 200=817,785, 250=728,313, 300=740,387, ...
+CTAS one partition per hour of 2021 (8,760): REFUSED BadRequest: Too many partitions produced by query, allowed 4000, query produces at least 8759 partitions
+an integer range with 20,000 buckets: REFUSED BadRequest: The number of possible partitions for range partitioning is 20000, exceeding the limit of 10000.
+CTAS monthly partitions, clustered: bytes_processed=670,919,918 bytes_billed=671,088,640 (640.0 MiB) slot_ms=118,859 elapsed_s=2.2 cache_hit=False
+
+== 6. when clustering beats partitioning
+one dock, the whole year (q_one_dock_year.sql), 3 runs each, cache off:
+  trips_plain                                processed  165.1 MiB  billed  166.0 MiB  slot_ms median      794  elapsed median 0.1 s
+  trips_by_day                               processed  165.1 MiB  billed  166.0 MiB  slot_ms median   10,122  elapsed median 0.5 s
+  trips_by_day_zone                          processed  165.0 MiB  billed  165.0 MiB  slot_ms median   10,548  elapsed median 0.4 s
+  trips_by_dock_range                        processed   12.5 MiB  billed   13.0 MiB  slot_ms median       55  elapsed median 0.1 s
+  trips_by_month                             processed  164.5 MiB  billed  165.0 MiB  slot_ms median      360  elapsed median 0.2 s
+one dock, the whole year, the filter naming its zone too (start_zone_id = 'z-12', the first clustering column):
+  trips_by_day_zone                          processed  222.6 MiB  billed  223.0 MiB  slot_ms median   10,212  elapsed median 0.3 s
+  trips_by_month                             processed  111.1 MiB  billed  112.0 MiB  slot_ms median      270  elapsed median 0.2 s
+one zone, one week again, on the monthly and dock-range layouts:
+  trips_by_month                             processed    8.8 MiB  billed   10.0 MiB  slot_ms median       34  elapsed median 0.1 s
+  trips_by_dock_range                        processed  227.0 MiB  billed  228.0 MiB  slot_ms median    1,733  elapsed median 0.2 s
+a small clustered table (296,403 rows, 17.5 MiB):
+  june_small, one dock                       processed    2.3 MiB  billed   10.0 MiB  slot_ms median       15  elapsed median 0.1 s
+clustering added to trips_by_day afterwards: ['start_zone_id'] (it applies to data written from now on; BigQuery re-clusters in the background, free)
+
+== 7. what this lab ran and billed
+  QUERY: 66 jobs, billed 8,833,204,224 bytes (8.23 GiB), slot time 0.29 slot-hours
+
+== 8. clean up
+dataset nl_scratch_ch13 deleted
+datasets named nl_scratch_ch13*: []

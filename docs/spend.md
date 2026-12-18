@@ -184,3 +184,5 @@ names it, proven by the listing at the end of each recorded `run.out.txt`.
 | ch11 | Queries and one load a run (three runs) | 1.31 GiB billed in all | 02:21 | | 0 (free 1 TiB) |
 | ch12 | Dataset `nl_scratch_ch12` (star, one big table, nested model; two runs) | up to 3.4 GiB logical for a few minutes | 02:22 (first) | 02:27 (each run) | under 0.0001 |
 | ch12 | Queries (two runs) | 6.05 GiB billed in all | 02:22 | | 0 (free 1 TiB) |
+| ch13 | Dataset `nl_scratch_ch13` (2021 in five layouts; four runs) | up to 3.2 GiB logical for a few minutes | about 02:25 (first) | 02:36 (each run) | under 0.0001 |
+| ch13 | Queries (four runs, the first with the 1.3 slot-hour `ST_CONTAINS` join) | 19.26 GiB billed in all, 3.45 slot-hours | about 02:25 | | 0 (free 1 TiB) |

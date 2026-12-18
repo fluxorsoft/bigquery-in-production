@@ -641,6 +641,58 @@ Measured:
 Exact errors: none in the recorded run. A first trial without the key map reported 2,393,274 trips of 2022 with no
 zone and an empty answer for the December distance query.
 
+## Chapter 13: partitioning and clustering
+
+What ran (`labs/ch13/run.sh`, recorded 2026-12-18, ended 02:36 UTC): 2021 from the real history (10,821,289
+trips, ids still the old numbering) with each trip's start zone, as `trips_plain`, `trips_by_day` (`PARTITION BY
+DATE(start_date)`) and `trips_by_day_zone` (plus `CLUSTER BY start_zone_id, start_station_id`); pruning measured
+three runs each, cache off; filters written four ways; `require_partition_filter`; ingestion-time, integer-range and
+monthly partitions; the limits; one dock over the year on every layout.
+
+Measured:
+- Each CTAS billed 578 MiB; all three tables 639.8 MiB logical. A first trial joined every trip to its zone with
+  `ST_CONTAINS` and used **4,648,612 slot-ms (1.3 slot-hours) for one CTAS**; working out the 800 docks' zones once
+  (`dock_zone.sql`) and joining on the id brought it to 121,343 slot-ms. Same bytes, same bill on demand.
+- `trips_by_day_zone`: 365 partitions of 6,195 to 56,194 rows, **1.8 MiB on average**; `northlight.trips_history`
+  has 2,916 daily partitions.
+- **One zone, one week (`q_zone_week.sql`):** `trips_plain` processed 227.0 MiB (billed 228 MiB, slot-ms median
+  1,810); `trips_by_day` 6.7 MiB (billed the 10 MiB minimum, 94); `trips_by_day_zone` 6.4 MiB (10 MiB, 96). Dry
+  run estimates: 227.0, 6.7 and 6.7 MiB: the dry run counts partition pruning but not clustering. Same answer
+  (busiest hour 18:00, 1,487 trips).
+- The same week written four ways on `trips_by_day_zone` (TIMESTAMP range, `DATE(start_date) BETWEEN`,
+  `FORMAT_TIMESTAMP('%F', start_date) BETWEEN`, a bound from a scalar subquery): **all four pruned**, 4.1 MiB
+  processed, dry run 4.3 MiB, answer 13,056. A function on the partitioning column did not stop pruning here.
+- `require_partition_filter = TRUE`: no filter on `start_date` is refused (below); `start_date >= TIMESTAMP
+  '2021-12-01'` ran (9.2 MiB); **`start_date IS NOT NULL` was accepted** and read 142 MiB: the option checks that a
+  filter names the column, not that it prunes much.
+- Ingestion-time table (`PARTITION BY _PARTITIONDATE`): an INSERT with a column list lands in today's partition
+  (2026-12-18, 2 rows); naming `_PARTITIONTIME` in the INSERT put a row in 2026-12-01.
+- Integer range, `RANGE_BUCKET(start_station_id, GENERATE_ARRAY(0, 1000, 50))`: 17 partitions (663,261 to 818,704
+  rows each in the first six).
+- **One dock (191) over the whole year (`q_one_dock_year.sql`):** `trips_plain` 165.1 MiB (slot-ms 794);
+  `trips_by_day` 165.1 MiB (10,122); `trips_by_day_zone` 165.0 MiB (10,548); `trips_by_month` (monthly partitions,
+  same clustering) 164.5 MiB (360); **`trips_by_dock_range` 12.5 MiB (55)**. Clustering saved almost nothing: daily
+  partitions of 1.8 MiB are too small for the clustered blocks to be skipped, and 365 small partitions cost about
+  13 times the slot time of no layout. With the first clustering column in the filter too (`start_zone_id =
+  'z-12'`): daily 222.6 MiB (more, the extra column is read and nothing is skipped), monthly **111.1 MiB**.
+- The other way round, one zone and one week: monthly 8.8 MiB (slot-ms 34); dock range 227.0 MiB (1,733): a table
+  partitioned by dock cannot prune on dates.
+- A small table clustered by dock (296,403 rows, 17.5 MiB): one dock processed 2.3 MiB, billed 10 MiB.
+- Clustering added to `trips_by_day` afterwards through `tables.update` (`clustering_fields`): accepted.
+- Whole lab (recorded run): 66 query jobs billed 8.23 GiB, 0.29 slot-hours.
+
+Exact errors:
+- No partition filter: `Cannot query over table 'your-project-id.nl_scratch_ch13.trips_by_day_zone' without a
+  filter over column(s) 'start_date' that can be used for partition elimination`.
+- INSERT without a column list into an ingestion-time table: `Omitting INSERT target column list is unsupported for
+  ingestion-time partitioned table ...`.
+- Hourly partitions for a year: `Too many partitions produced by query, allowed 4000, query produces at least 8759
+  partitions`.
+- 20,000 integer buckets: `The number of possible partitions for range partitioning is 20000, exceeding the limit of
+  10000.`
+- (Trial) a `{layout}` placeholder inside a SQL comment was filled with a two-line layout and broke the statement:
+  `Syntax error: Unexpected keyword CLUSTER at [3:1]`. Placeholders stay out of comments.
+
 ## Chapter 17: editions, slots and reservations
 
 What ran (`labs/ch17/run.sh`, recorded 2026-12-18 01:41 to 01:51 UTC after three trial runs): three heavy queries

@@ -439,6 +439,55 @@ Surprises:
 - A BigQuery managed Iceberg table writes in seconds but is read like an external table: about 60 times the bytes
   of the native table for the same answer.
 
+## Chapter 17: editions, slots and reservations
+
+What ran (`labs/ch17/run.sh`, recorded 2026-12-18 01:41 to 01:51 UTC after three trial runs): three heavy queries
+on the real history (`labs/ch17/workload/`: per-bike idle gaps with `LAG`, busiest station pairs per year with
+`QUALIFY`, a 28-day rolling average per station) run on demand, then again in an Enterprise reservation in `EU`
+(baseline 0, autoscale max 50, `ignoreIdleSlots` false) assigned to the project for `QUERY`; then the assignment and
+the reservation are deleted and BigQuery's own record of the reservation read back. All by the reservations REST API
+(`bigqueryreservation.googleapis.com/v1`), cache off, labels `model=ondemand|enterprise|probe`.
+
+Measured (recorded run):
+- On demand, the same 6.21 GiB billed both ways: q1 1.87 GiB, 605,655 slot-ms, **1.9 s**; q2 3.10 GiB, 1,284,416
+  slot-ms, **5.4 s**; q3 1.24 GiB, 294,668 slot-ms, **0.6 s**. Peak **1,180 slots in one second**
+  (`JOBS_TIMELINE_BY_USER`). USD 0.038 at USD 6.25/TiB, or 0 inside the free 1 TiB.
+- In the reservation: q1 417,062 slot-ms, **7.6 s**; q2 1,689,469 slot-ms, **33.5 s**; q3 146,354 slot-ms, **3.2 s**;
+  average slots 45 to 55, **peak 50**. Same answers. The workload took 47 s of wall time against 8 s on demand.
+  Slot-ms used: 2,252,885 (0.626 slot-hours, USD 0.041 if only the used slots were billed).
+- **Billed slots, from `RESERVATIONS_TIMELINE` (`UNNEST(per_second_details)`, `autoscale_current_slots`)**: 4 minute
+  rows, 50 slots from the first query until about a minute after the last; **6,550 autoscaled slot-seconds = 1.819
+  slot-hours = USD 0.120, 2.9 times the slot time the queries used**. The previous run measured 6,650 slot-seconds
+  (USD 0.122, 2.25 times). The view had the rows about 1 minute after the reservation was deleted; the column
+  `autoscale.max_slots` is NULL in the minute rows while slots are held and 50 in the idle row.
+- **The reservations API never reports `autoscale.currentSlots`** for a baseline-0 reservation: 53 reads every 2 s,
+  during and 70 s after the workload, each returned only `{'maxSlots': '50'}`. Watch the autoscaler in
+  `RESERVATIONS_TIMELINE`, not the API.
+- **An assignment takes over a minute to apply, and not all at once.** Assignment `ACTIVE` 2.7 s after the reservation
+  request; probe queries (every 15 s) ran on demand until **66 s** (67 s and 81 s in other runs); the probe after
+  that, at 71 s, ran **on demand again**; three probes in a row ran in the reservation by 88 s. In the run before the
+  recorded one, the first heavy query, started right after the first probe that used the reservation, **ran on
+  demand** (1,068,947 slot-ms, 609 average slots) while the next two ran in the reservation. The lab now waits for
+  three probes in a row and repeats a workload query that ran on demand (leaving it out of the comparison).
+- **Deleting the reservation refuses queries for a while**: 1 s after the assignment and reservation were deleted
+  a query failed with `Cannot run query: project does not have the reservation in the data region or no slots are
+  configured`; it ran on demand again at **+22 s** (73 s in the previous run). Anything else running in the project
+  in that window fails: delete assignments when nothing is running, or move the project to another reservation
+  first.
+- Whole recorded run: 29 labelled query jobs, 12.53 GiB billed or counted, 1.24 slot-hours.
+
+Failed in the trial runs, exact:
+- `PARTITION BY expression references column start_date which is neither grouped nor aggregated at [6:60]`: a
+  window function over a `GROUP BY` must partition by grouped columns; q2 now groups in a CTE and filters with
+  `QUALIFY`.
+- `TypeError` in the lab's own state file helper after step 5 of the run before the recorded one (fixed); the trap
+  still deleted the assignment and the reservation.
+
+Surprises:
+- With baseline 0 and max 50, a short burst bills a full minute or more of 50 slots: at this size the reservation
+  cost about 3 times the slot time used, and the same queries ran 4 to 6 times slower than on demand (where the
+  project got up to 1,180 slots for free inside the 1 TiB tier).
+
 ## Chapter 22: Apache Beam and Dataflow
 
 What ran (`labs/ch22/run.sh`, recorded 2026-12-18 01:05 to 01:35 UTC after four trial runs): a Python Beam

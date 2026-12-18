@@ -1,0 +1,67 @@
+
+== 1. the two pricing models (EU list prices)
+on demand (EU): USD 6.25 per TiB billed, first 1 TiB a month free; up to about 2,000 slots a project, shared, no slot bill
+Enterprise edition (EU), pay as you go: USD 0.066 per slot-hour, billed per second for the slots the autoscaler holds (baseline + autoscaled), 1 minute minimum
+so 50 slots for one hour = USD 3.30; 50 slots for 30 minutes = USD 1.65
+
+== 2. the workload on demand: three heavy queries on 83 million real trips
+reservations in EU before the lab: none
+assignments in EU before the lab: none
+  q1_bike_idle_gaps.sql: bytes_billed=2,002,780,160 (1.87 GiB) slot_ms=605,655 elapsed_s=1.9 average_slots=324 reservation=none (on demand)
+    idle gaps (median minutes) by year: 2015 131, 2016 127, 2017 121, 2018 120, 2019 120, 2020 89, 2021 92, 2022 103, 2023 261
+  q2_station_pairs.sql: bytes_billed=3,331,325,952 (3.10 GiB) slot_ms=1,284,416 elapsed_s=5.4 average_slots=238 reservation=none (on demand)
+    27 rows; busiest pair in 2023: 200038 to 200230, 129 trips, 114 bikes, median 198 s
+  q3_station_rolling.sql: bytes_billed=1,333,788,672 (1.24 GiB) slot_ms=294,668 elapsed_s=0.6 average_slots=523 reservation=none (on demand)
+    2,218,603 station-days with a 28-day average of 5 or more; 4,151 days above three times the average; biggest ratio 12.0
+
+== 3. an Enterprise reservation, baseline 0, autoscale to 50 slots, assigned to the project for QUERY
+reservation nl-ch17-enterprise: edition ENTERPRISE, baseline 0, autoscale max 50, current autoscale 0, ignore idle slots False (01:42:38 UTC)
+assignment 9488632985133202667: assignee projects/your-project-id, job type QUERY, state ACTIVE (2.7 s after the reservation request)
+a probe query ran in the reservation 66 s after the assignment was made (reservation_id your-project-id:EU.nl-ch17-enterprise; 4 earlier probes ran on demand)
+  +71 s: the next probe ran ON DEMAND again: the assignment is not yet in force everywhere
+three probes in a row ran in the reservation by 88 s after the assignment
+
+== 4. the same workload in the reservation, the autoscaler read every 2 s
+  first read of the reservation: autoscale {'maxSlots': '50'}
+  q1_bike_idle_gaps.sql: bytes_billed=2,002,780,160 (1.87 GiB) slot_ms=417,062 elapsed_s=7.6 average_slots=55 reservation=your-project-id:EU.nl-ch17-enterprise
+  q2_station_pairs.sql: bytes_billed=3,331,325,952 (3.10 GiB) slot_ms=1,689,469 elapsed_s=33.5 average_slots=50 reservation=your-project-id:EU.nl-ch17-enterprise
+  q3_station_rolling.sql: bytes_billed=1,333,788,672 (1.24 GiB) slot_ms=146,354 elapsed_s=3.2 average_slots=45 reservation=your-project-id:EU.nl-ch17-enterprise
+  workload took 47 s of wall time in the reservation
+  the reservations API never reported autoscale.currentSlots (53 reads, every 2 s, during and 70 s after the workload): what the autoscaler held comes from RESERVATIONS_TIMELINE (step 7)
+
+== 5. side by side from INFORMATION_SCHEMA.JOBS, and the bill both ways
+  query  model       reservation                 bytes billed   slot-ms     elapsed  average slots
+  q1     ondemand    (on demand)                   1.87 GiB     605,655     1.9 s      324
+  q1     enterprise  nl-ch17-enterprise            1.87 GiB     417,062     7.6 s       55
+  q2     ondemand    (on demand)                   3.10 GiB   1,284,416     5.4 s      238
+  q2     enterprise  nl-ch17-enterprise            3.10 GiB   1,689,469    33.5 s       50
+  q3     ondemand    (on demand)                   1.24 GiB     294,668     0.6 s      523
+  q3     enterprise  nl-ch17-enterprise            1.24 GiB     146,354     3.2 s       45
+  on demand: 6.21 GiB billed = USD 0.0379 at USD 6.25/TiB (USD 0 inside the free 1 TiB); 2,184,739 slot-ms in 8 s
+  reservation: 6.21 GiB 'billed' bytes (not charged in a reservation); 2,252,885 slot-ms in 44 s; slot-ms as slot-hours: 0.626 = USD 0.0413 if only the used slots were billed
+  JOBS_TIMELINE: peak slots in one second, ondemand: 1,180
+  JOBS_TIMELINE: peak slots in one second, enterprise: 50
+
+== 6. remove the assignment and the reservation: back on demand?
+assignment 9488632985133202667 deleted: HTTP 200
+reservation nl-ch17-enterprise deleted (01:46:19 UTC, 3.7 minutes after it was made)
+reservations in EU now: none
+assignments in EU now: none
+  +1 s: a probe query was REFUSED BadRequest: Cannot run query: project does not have the reservation in the data region or no slots are configured; reason: invalid, message: Cannot run query: project does not have the reservation in the data region or no slots are configured
+  +22 s: a probe query ran on demand again
+
+== 7. the reservation as BigQuery recorded it: RESERVATIONS_TIMELINE, second by second
+  4 minute rows (the reservation lived about 4 minutes):
+    01:43 baseline 0, autoscaled slots peak 50 of None, 900 slot-seconds
+    01:44 baseline 0, autoscaled slots peak 50 of None, 2,950 slot-seconds
+    01:45 baseline 0, autoscaled slots peak 50 of None, 2,700 slot-seconds
+    01:46 baseline 0, autoscaled slots peak 0 of 50, 0 slot-seconds
+  autoscaled slot-seconds in the timeline: 6,550 = 1.819 slot-hours = USD 0.1201
+  the workload's queries used 2,253 slot-seconds: the autoscaler held 2.9 times what they used (it scales in steps of 50 and holds slots for at least a minute)
+
+== 8. what this lab ran
+lab ch17: 29 query jobs, 12.53 GiB billed on demand or counted in the reservation, 1.24 slot-hours
+
+== 9. tear down (again, in case a step failed): the assignment, then the reservation
+reservations in EU now: none
+assignments in EU now: none

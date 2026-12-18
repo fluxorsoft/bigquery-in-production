@@ -75,6 +75,11 @@ names it and deleted by the same run (trial runs included), proven by the listin
 | ch10 service account `nl-ch10-spark` and its 3 project grants + 1 bucket grant (three runs) | | 00:00:50 | 00:18:40 | 0 |
 | ch10 serverless Spark batches (trial 4 and the recorded run) | 0.198 DCU-hours, 20 GB-hours shuffle each | 00:06:26, 00:14:45 | done at 00:08:42, 00:17:01 | 0.03 |
 | ch10 API `biglake.googleapis.com` | | enabled in each run | disabled at the end of each run | 0 |
+| ch17 reservation `nl-ch17-enterprise` (EU, Enterprise, baseline 0, autoscale 50) and QUERY assignment, trial 2 | about 6,600 autoscaled slot-seconds (as measured in the next run) | 2026-12-17 23:43:05 | 23:46:52 | 0.12 |
+| ch17 the same, first full run | 6,650 autoscaled slot-seconds (RESERVATIONS_TIMELINE) | 23:48:47 | 23:52:37 | 0.122 |
+| ch17 the same, run stopped by the state-file error | about 6,600 slot-seconds | 2026-12-18 01:37:33 | 01:40:52 | 0.12 |
+| ch17 the same, recorded run | 6,550 autoscaled slot-seconds = 1.819 slot-hours | 01:42:38 | 01:46:19 | 0.120 |
+| ch17 queries (on demand and in the reservation, four runs; trial 1 failed before the reservation) | about 12.5 GiB a run | 23:41 | 01:47 | 0 (free 1 TiB) |
 | ch22 Dataflow job, trial 1 (watermark subscription refused; cancelled) | 1 x e2-standard-2, Streaming Engine | 2026-12-18 00:07:18 | about 00:14 | 0.02 |
 | ch22 Dataflow job, trial 2 (module missing on the worker; cancelled) | same | 00:19:41 | about 00:25 | 0.02 |
 | ch22 Dataflow job, trial 3 (timestamp type; cancelled) | same | 00:32:04 | about 00:37 | 0.02 |
@@ -85,6 +90,13 @@ names it and deleted by the same run (trial runs included), proven by the listin
 | ch22 scratch bucket `<project>-nl-ch22-dataflow` (europe-west4, soft delete off; five runs) | staging and temp files (3 objects at teardown in the recorded run) | 00:05 (first) | 01:34 (each run) | under 0.001 |
 | ch22 topic `nl-ch22-dock-status` and subscription (five runs) | 191,280 messages in the recorded run | 00:05 (first) | 01:34 (each run) | 0 (free 10 GiB) |
 | ch22 Storage Write API (at-least-once stream) and scratch dataset `nl_ch22_stream` | about 200,000 rows a run, under 30 MiB | 00:05 (first) | 01:34 (each run) | 0 (free 2 TiB) |
+
+**Total for these four labs (estimate, trial runs included): about USD 0.73** (ch07 0.02, ch10 0.03, ch17 0.48,
+ch22 0.20), against the cap of USD 6. Nothing they made is left: the final listings at the end of each recorded
+`run.out.txt` show no Cloud SQL instance, Datastream stream or profile (API disabled again), reservation or
+assignment, Dataflow job, Spark batch, Lakehouse catalog, topic or subscription, `nl-ch*` network, subnet,
+firewall, bucket, service account, project grant or scratch dataset. APIs `dataflow`, `dataproc` and `sqladmin`
+were already on and stay on (free while unused).
 
 ## What stays, and what it costs a month
 

@@ -10,4 +10,5 @@ pyarrow==26.0.1
 fastavro==1.14.0
 tzdata==2026.6
 pg8000==1.31.5
+deltalake==1.7.0
 scramp==1.4.6

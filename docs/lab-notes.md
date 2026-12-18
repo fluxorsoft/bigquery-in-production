@@ -388,6 +388,87 @@ Measured:
   slot-ms).
 - Whole lab: 24 jobs, 7.64 GiB billed; the translation service is free.
 
+## Chapter 9: external tables and querying in place
+
+What ran (`labs/ch09/run.sh`, recorded 2026-12-18 02:24 to 02:33 UTC, deltalake 1.7.0 and pg8000 1.31.5 added to
+the tools above): a scratch dataset; a Cloud resource connection `nl-ch09-lake` in `EU` with Object Viewer on the raw
+bucket (and one in europe-west4 for the trap); the 106 Parquet files of the real history (`london_bicycles/
+cycle_hire/`) as an external table and as BigLake tables with and without a metadata cache; the same history
+exported again as small files; two questions on every table, three runs each, cache off; a late file; an analyst
+service account with BigQuery access only; row access policies; an object table over the damage photos; a Delta Lake
+table; a federated query to a Cloud SQL for PostgreSQL (db-f1-micro, europe-west4, made and deleted by the lab).
+
+Measured:
+- DDL for every external, BigLake, object and Delta Lake table billed 0. A BigLake table's metadata says
+  `num_rows` 0: BigQuery stores no rows.
+- `CALL BQ.REFRESH_EXTERNAL_METADATA_CACHE`: 106 files 3.1 s (8,779 slot-ms), 3,124 files 4.4 s (176,168 slot-ms);
+  each billed the 10 MiB minimum.
+- Export of `northlight.trips_history` (partitioned by day, clustered) to Parquet ZSTD: **3,124 files,
+  1,262,190,554 bytes (1.18 GiB), about 395 KB a file**, 10 s, billed 0; the extract job still reports 1.23
+  slot-hours in `INFORMATION_SCHEMA.JOBS` (not billed: extracts use the free shared pool).
+- **Query A, rides per start station in June 2022 (`q_june_2022.sql`), three runs, median:**
+
+  | Table | Billed | Slot-ms (median) | Elapsed s (median) |
+  |---|---|---|---|
+  | native `northlight.trips_history` (partitioned, clustered) | 20 MiB | 288 | 0.1 |
+  | external, 106 files | 1.24 GiB (1,333,788,672 B) | 15,612 | 0.4 |
+  | BigLake, 106 files | 1.24 GiB | 16,740 | 0.4 |
+  | BigLake + metadata cache, 106 files | 1.24 GiB | 16,688 | 0.4 |
+  | external, 3,124 per-day files | 20 MiB | 307,743 | 0.7 |
+  | BigLake + metadata cache, 3,124 files | 20 MiB | 225,695 | 0.5 |
+
+  Same answer everywhere: station 191, 11,527 rides. Native is **about 64 times cheaper in bytes** than the 106
+  files and uses about 54 times less slot time. The per-day files bill the same 20 MiB as native (BigQuery skips
+  whole files by their Parquet statistics) but use **about 800 to 1,100 times the slot time** of native and 13 to 20
+  times that of the 106 files: on demand bills bytes, editions bill slots.
+- **Query B, all 83,434,866 rides by year (`q_years.sql`, two columns of every row):** every table billed
+  1.24 GiB (1,334,837,248 B), native included. Slot-ms medians: native 287,686, external 106 files 20,803, BigLake
+  with cache 18,285, BigLake with cache over 3,124 files 265,655; elapsed 0.3 to 0.6 s. For a full scan the native
+  table is not cheaper in bytes and used more slot time than the 106 large files in this run.
+- Metadata caching made no difference to bytes, and no clear difference to slot time at this size.
+- **A late file** (a copy of the largest per-day file, 1.0 MiB, 72,503 rows): the external table saw it at once
+  (83,507,369 rows); the BigLake table with a `MANUAL` cache did not (83,434,866) until
+  `BQ.REFRESH_EXTERNAL_METADATA_CACHE`, then it did.
+- **Who needs the bucket:** the analyst account `nl-ch09-analyst` had BigQuery Job User on the project and `READER`
+  on the scratch dataset, nothing on the bucket. Through the BigLake table it got the answer (station 191, 11,527
+  rides, billed 1.24 GiB); through the plain external table it was refused (below). Token Creator on that one
+  account, granted to the person running the lab, took about 90 s to work (six 403s, 15 s apart).
+- **Row access policy on the BigLake table** (`GRANT TO` the analyst, `FILTER USING (start_station_id BETWEEN 1 AND
+  100)`): the analyst saw 160,464 June 2022 rides from 97 docks; the project owner, not a grantee, saw **0 rides**.
+  On a table with a row access policy **the job's bytes processed and bytes billed come back empty** (None in the
+  Python client) for both users; slot time is still reported.
+- Object table over `northlight/photos/*` (6 PNG files, 8,011 to 8,774 bytes): columns `uri, generation,
+  content_type, size, md5_hash, updated, metadata, ref`; billed the 10 MiB minimum.
+- **Delta Lake**: written by the `deltalake` Python package (two appends of 37,780 and 44,864 June 2022 rides, then a
+  delete of docks above 400: table version 2, one live data file; six files with the `_delta_log`), uploaded,
+  read by a BigLake table with `format = 'DELTA_LAKE'`: 21,146 and 24,539 rides, highest dock 400, so the delete in
+  the log is honoured. Hudi was not tried.
+- **Federated query**: a Cloud SQL connection in `EU` to an instance in **europe-west4** works. The instance was
+  RUNNABLE 7.8 minutes after the request (7.7 in a trial). The connection runs as the BigQuery Connection service
+  agent (`SERVICE_ACCOUNT[gcp-sa-bigqueryconnection]`), which needs Cloud SQL Client on the project; the first query
+  after the grant worked. The join of December's generated trips with PostgreSQL's 4,800 memberships
+  (`federated_members.sql`) processed 3,988,051 bytes, billed 10 MiB, 2.8 s; `EXTERNAL_QUERY` alone processed 32
+  bytes, billed 10 MiB, 1.1 s.
+- Whole lab (recorded run): 64 query jobs billed 26.39 GiB (most of it the 1.24 GiB scans of the 106 files), plus
+  1.24 GiB billed to the analyst's query; 1.34 slot-hours on demand.
+
+Exact errors:
+- Metadata cache on a plain external table: `metadataCacheMode provided for non BigLake external table.`
+- A BigLake table from an `EU` dataset through the europe-west4 connection: `Not found: Connection nl-ch09-ew4`.
+- The analyst on the plain external table: `Access Denied: BigQuery BigQuery: Permission denied while globbing file
+  pattern. SERVICE_ACCOUNT[...] does not have storage.objects.list access to the Google Cloud Storage bucket.`
+- A row access policy on the plain external table: `Row access policies are only supported on BigQuery tables,
+  BigLake external tables, and BigQuery tables for Apache Iceberg`.
+- Grant to a new connection's service account on the bucket, first try: `Service account ... does not exist`
+  (propagation; worked on the retry).
+- Generating a token for the analyst straight after granting Token Creator: `Permission
+  'iam.serviceAccounts.getAccessToken' denied on resource (or it may not exist).` (about 90 s).
+
+Teardown lesson: in a trial run the connection was deleted before its bucket grant, and the bucket kept a member
+`deleted:serviceAccount:...?uid=...` with Object Viewer (removed by hand). The lab now removes the bucket grant
+first. The recorded run's listing shows no dataset, connection, Cloud SQL instance, service account, project grant,
+bucket grant or scratch file left.
+
 ## Chapter 10: open tables, Iceberg and the Lakehouse runtime catalog
 
 What ran (`labs/ch10/run.sh`, recorded 2026-12-18 00:11 to 00:19 UTC after four trial runs): (a) the real history

@@ -175,3 +175,8 @@ names it, proven by the listing at the end of each recorded `run.out.txt`.
 |---|---|---|---|---|---|
 | ch05 | Service account `nl-ch05-dts`, its project grant (Job User), dataset grant and bucket grant; dataset `nl_scratch_ch05` (five runs: three trials, one path experiment, the recorded run) | | 01:55 (first) | 02:22 (each run) | 0 |
 | ch05 | Transfer configs `nl-ch05-weather` (eight over the five runs) and 10 manual transfer runs | 4 load jobs, 720 rows in all | 01:58 (first) | 02:22 (each run) | 0 (loads are free) |
+| ch09 | Connections `nl-ch09-lake` (EU), `nl-ch09-ew4` (europe-west4), `nl-ch09-pg` (EU, Cloud SQL); the bucket grant to the first; Cloud SQL Client for the connection service agent (two runs: one trial, the recorded run) | | 02:04 (first) | 02:33 (each run) | 0 |
+| ch09 | Cloud SQL `nl-ch09-pg-1000` (trial) and `nl-ch09-pg-1797560638` (recorded), db-f1-micro, 10 GB HDD, zonal | about 9 and 8.5 minutes | 02:10:54, 02:24:10 | 02:19:51, 02:32:33 | 0.004 (USD 0.0116 an hour plus storage) |
+| ch09 | Service account `nl-ch09-analyst`, its project grant and Token Creator for the person running the lab | | 02:13 (first) | 02:33 (each run) | 0 |
+| ch09 | Scratch files under `scratch/nl-ch09/` in the raw bucket (per-day export, Delta Lake) | 1.18 GiB for up to 10 minutes | 02:05 (first) | 02:33 (each run) | under 0.0001 |
+| ch09 | Queries (trial steps and the recorded run), as the person running the lab and as the analyst | 26.48 GiB and 3.73 GiB billed | 02:04 | | 0 (free 1 TiB; USD 0.18 if the free tier were used up) |

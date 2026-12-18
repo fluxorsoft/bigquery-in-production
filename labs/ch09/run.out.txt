@@ -1,0 +1,134 @@
+
+== 1. a scratch dataset; a small Cloud SQL for PostgreSQL starts in the background (for step 10)
+scratch dataset nl_scratch_ch09 in EU
+Cloud SQL instance nl-ch09-pg-1797560638 requested at 02:24:10 UTC: POSTGRES_16, db-f1-micro, ZONAL, 10 GB HDD, public IP with only this machine allowed in; it starts while the lab goes on
+
+== 2. a Cloud resource connection in EU, allowed to read the raw bucket; one in europe-west4 for the trap
+connection eu.nl-ch09-lake (Cloud resource); its own service account: SERVICE_ACCOUNT[gcp-sa-bigquery-condel]
+  grant it Object Viewer on gs://your-project-id-northlight-raw: done
+connection europe-west4.nl-ch09-ew4: HTTP 200 (created, to show the location trap)
+
+== 3. the 106 Parquet files as an external table and as BigLake tables
+external table ext_trips (no connection): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.3 cache_hit=False
+external table with metadata caching, no connection: REFUSED BadRequest: metadataCacheMode provided for non BigLake external table.
+BigLake table through the europe-west4 connection: REFUSED NotFound: Not found: Connection nl-ch09-ew4; reason: notFound, message: Not found: Connection nl-ch09-ew4
+BigLake table bl_trips (connection in EU): bytes_processed=0 bytes_billed=0 slot_ms=0 elapsed_s=0.5
+BigLake table bl_trips_cached (metadata cache, MANUAL refresh): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.5 cache_hit=False
+metadata cache refresh, 106 files: bytes_processed=14,416 bytes_billed=10,485,760 (10.0 MiB) slot_ms=8,779 elapsed_s=3.1 cache_hit=None
+  refresh took 3.4 s from the laptop
+bl_trips: 14 columns read from the Parquet files; num_rows in its metadata: 0 (BigQuery does not store the rows)
+
+== 4. the same history as small files: one export of the partitioned table
+extract of northlight.trips_history (partitioned by day, clustered): 3,124 files, 1,262,190,554 bytes (1.18 GiB), about 395 KB a file, 10 s, billed 0 (EU to europe-west4 is free)
+external table ext_small: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.3 cache_hit=False
+BigLake table bl_small_cached: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.6 cache_hit=False
+metadata cache refresh, 3,124 files: bytes_processed=424,864 bytes_billed=10,485,760 (10.0 MiB) slot_ms=176,168 elapsed_s=4.4 cache_hit=None
+  refresh took 4.8 s from the laptop
+
+== 5. the same two questions on native, external and BigLake tables
+Query A, rides per start station in June 2022 (q_june_2022.sql), cache off, 3 runs each:
+  native northlight.trips_history    billed  20.0 MiB (20,971,520 B)  slot_ms 456 / 288 / 231 (median 288)  elapsed_s 0.1 / 0.2 / 0.1 (median 0.1)
+  external, 106 files                billed  1.24 GiB (1,333,788,672 B)  slot_ms 18,773 / 15,612 / 14,751 (median 15,612)  elapsed_s 0.4 / 0.4 / 0.3 (median 0.4)
+  BigLake, 106 files                 billed  1.24 GiB (1,333,788,672 B)  slot_ms 14,955 / 16,740 / 18,409 (median 16,740)  elapsed_s 0.3 / 0.4 / 0.4 (median 0.4)
+  BigLake + metadata cache, 106      billed  1.24 GiB (1,333,788,672 B)  slot_ms 17,039 / 15,115 / 16,688 (median 16,688)  elapsed_s 0.4 / 0.4 / 0.4 (median 0.4)
+  external, per-day files            billed  20.0 MiB (20,971,520 B)  slot_ms 307,743 / 300,816 / 366,091 (median 307,743)  elapsed_s 0.8 / 0.7 / 0.6 (median 0.7)
+  BigLake + cache, per-day files     billed  20.0 MiB (20,971,520 B)  slot_ms 179,754 / 353,469 / 225,695 (median 225,695)  elapsed_s 0.5 / 0.6 / 0.5 (median 0.5)
+  same answer from every table: True; top station 191 with 11,527 rides
+Query B, all 83 million rides by year (q_years.sql), cache off, 3 runs each:
+  native northlight.trips_history    billed  1.24 GiB (1,334,837,248 B)  slot_ms 348,133 / 287,686 / 282,170 (median 287,686)  elapsed_s 0.6 / 0.7 / 0.6 (median 0.6)
+  external, 106 files                billed  1.24 GiB (1,334,837,248 B)  slot_ms 41,318 / 18,099 / 20,803 (median 20,803)  elapsed_s 0.5 / 0.3 / 0.3 (median 0.3)
+  BigLake + metadata cache, 106      billed  1.24 GiB (1,334,837,248 B)  slot_ms 18,285 / 19,558 / 16,639 (median 18,285)  elapsed_s 0.3 / 0.3 / 0.3 (median 0.3)
+  BigLake + cache, per-day files     billed  1.24 GiB (1,334,837,248 B)  slot_ms 235,825 / 268,017 / 265,655 (median 265,655)  elapsed_s 0.5 / 0.5 / 0.5 (median 0.5)
+  same answer from every table: True; 83,434,866 rides in 9 years
+
+== 6. a late file: what the external table and the cached BigLake table see
+rows now: ext_small 83,434,866, bl_small_cached 83,434,866
+a late file lands in the folder: late-arrival.parquet (1.0 MiB, a copy of the largest file)
+  external table (lists the files at query time): 83,507,369 (+72,503)
+  BigLake with the MANUAL cache, before a refresh: 83,434,866 (+0)
+  BigLake after CALL BQ.REFRESH_EXTERNAL_METADATA_CACHE: 83,507,369 (+72,503)
+  the late file deleted and the cache refreshed again
+
+== 7. who needs the bucket: an analyst account with BigQuery access only; row access policies
+service account nl-ch09-analyst (an analyst): created
+  BigQuery Job User on the project: done
+  READER on dataset nl_scratch_ch09; nothing on the bucket
+  you may act as it for this test (Token Creator on that one account): HTTP 200
+start clean: no row access policies: bytes_processed=0 bytes_billed=0 slot_ms=0 elapsed_s=0.1
+  token for nl-ch09-analyst, try 1: HTTP 403 Permission 'iam.serviceAccounts.getAccessToken' denied on resource (or
+  token for nl-ch09-analyst, try 2: HTTP 403 Permission 'iam.serviceAccounts.getAccessToken' denied on resource (or
+  token for nl-ch09-analyst, try 3: HTTP 403 Permission 'iam.serviceAccounts.getAccessToken' denied on resource (or
+  token for nl-ch09-analyst, try 4: HTTP 403 Permission 'iam.serviceAccounts.getAccessToken' denied on resource (or
+  token for nl-ch09-analyst, try 5: HTTP 403 Permission 'iam.serviceAccounts.getAccessToken' denied on resource (or
+  token for nl-ch09-analyst, try 6: HTTP 403 Permission 'iam.serviceAccounts.getAccessToken' denied on resource (or
+as nl-ch09-analyst: BigLake table bl_trips: bytes_processed=1,333,120,744 bytes_billed=1,333,788,672 slot_ms=16,771 elapsed_s=0.3
+  answer: station 191, 11,527 rides
+as nl-ch09-analyst: external table ext_trips (no connection, no bucket access): REFUSED Forbidden: Access Denied: BigQuery BigQuery: Permission denied while globbing file pattern. SERVICE_ACCOUNT[your-project-id] does not have storage.objects.list access to the Google Cloud Storage bucket. Permission 'storage.objects.list' denied on resource '//storage.googleapis.com/projects/_/buckets/your-project-id-northlight-raw' (or it may not exist). Please make sure gs://your-project-id-nort
+row access policy on the BigLake table: bytes_processed=0 bytes_billed=0 slot_ms=0 elapsed_s=0.6
+as nl-ch09-analyst, June 2022 rides: bytes_processed=hidden bytes_billed=hidden slot_ms=22,869 elapsed_s=0.4
+  nl-ch09-analyst sees 160,464 rides from 97 docks
+as you (project owner, not in the policy's grantees), June 2022 rides: bytes_processed=hidden bytes_billed=hidden slot_ms=1,523 elapsed_s=0.2
+  you see 0 rides from 0 docks
+row access policy on the plain external table: REFUSED BadRequest: Row access policies are only supported on BigQuery tables, BigLake external tables, and BigQuery tables for Apache Iceberg
+row access policies dropped: bytes_processed=0 bytes_billed=0 slot_ms=0 elapsed_s=0.1
+
+== 8. an object table over the damage photos
+object table damage_photos: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.4 cache_hit=False
+  its columns: uri, generation, content_type, size, md5_hash, updated, metadata, ref
+SELECT from the object table: bytes_processed=396 bytes_billed=10,485,760 (10.0 MiB) slot_ms=49 elapsed_s=0.2 cache_hit=False
+  photo-300585-cable-cut-and-flat.png    image/png   8,726 B  2026-12-17 23:59
+  photo-302037-ok.png                    image/png   8,102 B  2026-12-17 23:59
+  photo-302379-chain-off.png             image/png   8,762 B  2026-12-17 23:59
+  photo-303001-brake-cable-cut.png       image/png   8,083 B  2026-12-17 23:59
+  photo-303308-flat-front.png            image/png   8,774 B  2026-12-17 23:59
+  photo-304508-no-saddle.png             image/png   8,011 B  2026-12-17 23:59
+
+== 9. a Delta Lake table written by Python, read through BigLake
+Delta Lake commit: append 37,780 rides of 2022-06-01
+Delta Lake commit: append 44,864 rides of 2022-06-02
+Delta Lake commit: delete rides from docks above 400; table version now 2, 1 live data files
+uploaded 6 files (Parquet data files plus the _delta_log JSON commits) to gs://your-project-id-northlight-raw/scratch/nl-ch09/delta/trips_delta/
+BigLake Delta Lake table: bytes_processed=0 bytes_billed=0 slot_ms=0 elapsed_s=0.6
+SELECT from the Delta Lake table: bytes_processed=730,960 bytes_billed=10,485,760 (10.0 MiB) slot_ms=120 elapsed_s=0.3 cache_hit=False
+  2022-06-01: 21,146 rides, highest dock id 400 (the delete is honoured)
+  2022-06-02: 24,539 rides, highest dock id 400 (the delete is honoured)
+
+== 10. a federated query: BigQuery's trips joined with PostgreSQL's memberships
+Cloud SQL nl-ch09-pg-1797560638 RUNNABLE 7.8 minutes after the request
+the last memberships snapshot read from BigQuery: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+PostgreSQL table memberships: 4,800 rows (Northlight's operational copy)
+connection eu.nl-ch09-pg to europe-west4:nl-ch09-pg-1797560638; it connects as SERVICE_ACCOUNT[gcp-sa-bigqueryconnection]
+  Cloud SQL Client on the project for that service agent: done
+federated query, try 1: bytes_processed=3,988,051 bytes_billed=10,485,760 slot_ms=5,875 elapsed_s=2.8
+  student     36,692 trips  18.4 min on average
+  monthly     35,301 trips  18.3 min on average
+  annual      34,996 trips  18.4 min on average
+EXTERNAL_QUERY alone (the whole query runs in PostgreSQL): bytes_processed=32 bytes_billed=10,485,760 slot_ms=1,613 elapsed_s=1.1
+  annual     1,580 members
+  monthly    1,581 members
+  student    1,639 members
+
+== 11. what this lab ran and billed
+  EXTRACT: 1 jobs, billed 0 bytes (0.0 MiB), slot time 1.23 slot-hours
+  QUERY: 64 jobs, billed 28,336,717,824 bytes (26.39 GiB), slot time 1.34 slot-hours
+  Cloud SQL db-f1-micro alive about 8 minutes so far: about USD 0.0019 (instance USD 0.0116 an hour, 10 GB HDD)
+
+== 12. tear down, then list what is left
+bucket grant for the connection's account removed: done
+connection eu.nl-ch09-pg deleted
+connection eu.nl-ch09-lake deleted
+connection europe-west4.nl-ch09-ew4 deleted
+Cloud SQL Client grant for the connection's service agent removed: done
+Cloud SQL instance nl-ch09-pg-1797560638 delete requested at 02:32:33 UTC
+project grant for nl-ch09-analyst removed: done
+service account nl-ch09-analyst deleted
+dataset nl_scratch_ch09 deleted
+deleted 3,130 scratch files under gs://your-project-id-northlight-raw/scratch/nl-ch09/
+datasets named nl_scratch_ch09*: []
+connections in eu named nl-ch09*: []
+connections in europe-west4 named nl-ch09*: []
+Cloud SQL instances named nl-ch09* (a deleted one may show for a minute): []
+service accounts named nl-ch09*: []
+project IAM members for this lab: []
+raw bucket IAM members for this lab: []
+scratch files under scratch/nl-ch09/: 0

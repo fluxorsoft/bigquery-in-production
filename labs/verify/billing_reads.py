@@ -7,6 +7,8 @@ Steps (python labs/verify/billing_reads.py <step>):
   spark    chapter 23: serverless Spark rows for the 18 December 00:00 hour (the recorded batch ran 00:29 to 00:31 UTC)
   copy     chapter 29: cross-region rows for the 02:00 hour (the recorded copies ran 02:28 to 02:35 UTC)
   bqml     chapter 30: BigQuery ML rows for the 02:00 hour (the recorded CREATE MODEL ran at 02:36 UTC)
+  catalog  list prices from the Cloud Billing Catalog: BigQuery ML in EU, and cross-region networking between EU
+           and europe-west4 (the SKUs the chapters 29 and 30 rows name)
 Free: each query reads a few MiB of the export, inside the free tier. The export is for the whole billing account, so
 every query filters on this project. Costs are in the billing account's currency, as the export shows them.
 """
@@ -93,6 +95,40 @@ def bqml():
     _window("2026-12-18 02:00:00", "2026-12-18 03:00:00",
             "service.description = 'BigQuery' AND (LOWER(sku.description) LIKE '%ml%' "
             "OR LOWER(sku.description) LIKE '%machine learning%' OR LOWER(sku.description) LIKE '%analysis%')")
+
+
+def _skus(service_name, keep):
+    from northlight.clients import rest
+    st, b = rest("GET", "https://cloudbilling.googleapis.com/v1/services", params={"pageSize": 5000})
+    sid = [x["serviceId"] for x in b.get("services", []) if x["displayName"] == service_name]
+    if not sid:
+        print(f"  service {service_name!r} not found (HTTP {st})")
+        return
+    token, out = None, []
+    while True:
+        params = {"pageSize": 5000, "currencyCode": "USD", **({"pageToken": token} if token else {})}
+        st, b = rest("GET", f"https://cloudbilling.googleapis.com/v1/services/{sid[0]}/skus", params=params)
+        out += b.get("skus", [])
+        token = b.get("nextPageToken")
+        if not token:
+            break
+    for k in out:
+        if keep(k):
+            for tier in k["pricingInfo"][0]["pricingExpression"]["tieredRates"]:
+                u = tier["unitPrice"]
+                price = int(u.get("units", 0)) + u.get("nanos", 0) / 1e9
+                print(f"  {k['description']} [{', '.join(k.get('serviceRegions', []))}]: from {tier['startUsageAmount']}"
+                      f" {k['pricingInfo'][0]['pricingExpression']['usageUnit']}, USD {price:g}")
+
+
+def catalog():
+    print("BigQuery SKUs in the Cloud Billing Catalog that name ML or a model (any region):")
+    _skus("BigQuery", lambda k: any(w in k["description"] for w in ("ML", "Machine Learning", "Model")))
+    print("  (end of list)")
+    print("BigQuery's cross-region transfer SKUs within Europe:")
+    _skus("BigQuery", lambda k: "Cross Region" in k["description"] and "within Europe" in k["description"])
+    print("BigQuery's on-demand analysis SKU for the EU multi-region:")
+    _skus("BigQuery", lambda k: k["description"] == "Analysis" and "europe" in k.get("serviceRegions", []))
 
 
 if __name__ == "__main__":

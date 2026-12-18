@@ -1,0 +1,18 @@
+started 2026-12-18 07:41:42 UTC
+
+== teardown listing
+reservations in EU: []
+assignments in EU: []
+datasets of chapters 17 to 33 (nl_scratch_ch17..33, nl_ch17..33): ['nl_scratch_ch29_dropped']
+service accounts named nl-ch17..33: []
+project IAM members naming nl-ch17..33 (deleted accounts included): []
+Dataform repositories in europe-west4: []
+secrets named nl-ch: []
+active Dataflow jobs in europe-west4: []
+networks named nl-ch: []
+buckets named nl-ch: []
+data exchanges and clean rooms in eu: []
+versions of nl-ch26-kek: [('1', 'DESTROY_SCHEDULED', '2026-12-19T05:24:20.154599Z')]
+Data Catalog API: off
+the signed-in owner holds Metadata Viewer on the project: yes (kept until the ch18 day-1 re-run)
+ended 2026-12-18 07:42:01 UTC

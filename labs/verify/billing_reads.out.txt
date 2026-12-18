@@ -1,0 +1,63 @@
+started 2026-12-18 07:39:40 UTC
+
+== billing_reads newest
+newest usage hour ends 2026-12-18 03:00 UTC; last export 2026-12-18 05:53 UTC; currency GBP
+
+== billing_reads lineage
+automatic lineage (every BigQuery job in the project while the Data Lineage API is on):
+  12-17 22:00 LINEAGE      europe-north1   0.0225 DCU-hours  0.001678 GBP
+  12-17 22:00 LINEAGE      europe-north2   0.0225 DCU-hours  0.001602 GBP
+  12-17 22:00 LINEAGE      europe-west10   0.0449 DCU-hours  0.004698 GBP
+  12-17 22:00 LINEAGE      europe-west4    0.0112 DCU-hours  0.000839 GBP
+  12-17 23:00 LINEAGE      europe-north1   0.0899 DCU-hours  0.006717 GBP
+  12-17 23:00 LINEAGE      europe-north2   0.1910 DCU-hours  0.013619 GBP
+  12-17 23:00 LINEAGE      europe-west1    0.0787 DCU-hours  0.005873 GBP
+  12-17 23:00 LINEAGE      europe-west10   0.2978 DCU-hours  0.031131 GBP
+  12-17 23:00 LINEAGE      europe-west3    0.0449 DCU-hours  0.003929 GBP
+  12-17 23:00 LINEAGE      europe-west4    0.0112 DCU-hours  0.000839 GBP
+  12-18 00:00 LINEAGE      europe-north1   0.0112 DCU-hours  0.000839 GBP
+  12-18 00:00 LINEAGE      europe-north2   0.0730 DCU-hours  0.005207 GBP
+  12-18 00:00 LINEAGE      europe-west1    0.0112 DCU-hours  0.000839 GBP
+  12-18 00:00 LINEAGE      europe-west10   0.1348 DCU-hours  0.014097 GBP
+  12-18 00:00 LINEAGE      europe-west3    0.0225 DCU-hours  0.001965 GBP
+  12-18 02:00 LINEAGE      europe-north1   0.3539 DCU-hours  0.026450 GBP
+  12-18 02:00 LINEAGE      europe-north2   0.5393 DCU-hours  0.038456 GBP
+  12-18 02:00 LINEAGE      europe-southwest1  0.0337 DCU-hours  0.002700 GBP
+  12-18 02:00 LINEAGE      europe-west1    0.3090 DCU-hours  0.023072 GBP
+  12-18 02:00 LINEAGE      europe-west10   1.3652 DCU-hours  0.142740 GBP
+  12-18 02:00 LINEAGE      europe-west3    0.1292 DCU-hours  0.011298 GBP
+  12-18 02:00 LINEAGE      europe-west4    0.1124 DCU-hours  0.008395 GBP
+  total LINEAGE: 3.9102 DCU-hours, 0.3470 GBP
+
+== billing_reads scans
+data quality and profile scans:
+  12-18 00:00 DATA_PROFILE europe-west4    0.0160 DCU-hours  0.001194 GBP
+  12-18 00:00 DATA_QUALITY europe-west4    0.0320 DCU-hours  0.002388 GBP
+  total DATA_PROFILE: 0.0160 DCU-hours, 0.0012 GBP
+  total DATA_QUALITY: 0.0320 DCU-hours, 0.0024 GBP
+
+== billing_reads spark
+serverless Spark, 18 December 00:00 to 01:00 UTC:
+  12-18 00:00 Dataproc | Data Compute Unit (milli) Hours - Dataproc Serverless Batch - europe-west4: 1524.597500 hour, 0.076804 GBP
+  12-18 00:00 Dataproc | Dataproc Serverless Shuffle Storage GB-Months - europe-west4: 0.207512 gibibyte month, 0.006961 GBP
+
+== billing_reads copy
+cross-region traffic and copies, 18 December 02:00 to 03:00 UTC:
+  no rows yet for 2026-12-18 02:00:00 to 2026-12-18 03:00:00 UTC
+
+== billing_reads bqml
+BigQuery ML and analysis in EU, 18 December 02:00 to 03:00 UTC:
+  12-18 02:00 BigQuery | Analysis: 0.077890 tebibyte, 0.000000 GBP
+  12-18 02:00 BigQuery | Analysis (europe-west4): 0.000469 tebibyte, 0.000000 GBP
+
+== billing_reads catalog
+BigQuery SKUs in the Cloud Billing Catalog that name ML or a model (any region):
+  (end of list)
+BigQuery's cross-region transfer SKUs within Europe:
+  Turbo Replication Networking Traffic for Google Cloud Cross Region/Inter Region within Europe [global]: from 0 GiBy, USD 0.04
+  General Data Transfer Networking Traffic for Google Cloud Cross Region/Inter Region within Europe [global]: from 0 GiBy, USD 0.02
+  Replication Networking Traffic for Google Cloud Cross Region/Inter Region within Europe [global]: from 0 GiBy, USD 0.02
+BigQuery's on-demand analysis SKU for the EU multi-region:
+  Analysis [us, europe]: from 0 TiBy, USD 0
+  Analysis [us, europe]: from 1 TiBy, USD 6.25
+ended 2026-12-18 07:40:12 UTC

@@ -1,0 +1,55 @@
+started 2026-12-18 05:50:33 UTC
+
+== ch23_usage run
+network nl-ch23-net, subnet nl-ch23-ew4 (europe-west4, 10.23.0.0/24, Private Google Access on), firewall nl-ch23-internal (all traffic inside the subnet, which Spark needs between driver and executors): 40 s
+dataset nl_scratch_ch23 (EU)
+bucket gs://your-project-id-nl-ch23 (europe-west4) with jobs/bike_wear.py
+service account nl-ch23-spark
+  project roles: roles/dataproc.worker, roles/bigquery.jobUser, roles/bigquery.readSessionUser
+  BigQuery Data Viewer on northlight.trips_history only (the table it reads)
+  WRITER on nl_scratch_ch23 only (where it writes)
+  Storage Object Admin on the lab bucket only (job file, staging)
+waiting 60 s for the grants to take effect
+submitted batch nl-ch23-wear-1797573033 at 05:52:43 UTC (runtime 2.3)
+  Batch [nl-ch23-wear-1797573033] submitted.
+  Spark 3.5.3
+  26/12/18 05:54:09 INFO ReadSessionCreator: |creation a read session for table null, parameters: |selectedFields=[],|filter=[None]|snapshotTimeMillis[None]
+  26/12/18 05:54:11 INFO BigQueryDataSourceReaderContext: Got read session for GenericData{classInfo=[datasetId, projectId, tableId], {datasetId=northlight, projectId=your-project-id, tableId=trips_history}}: projects/your-project-id/locations/eu/sessions/CAISDDE0VE9UOEZwOFQ3RhoCZXIaB3l1Z3JxZnY for application id: app-20261218055401851-0377
+  26/12/18 05:54:16 INFO ReadSessionCreator: |creation a read session for table null, parameters: |selectedFields=[duration,bike_id,end_station_id,start_date],|filter=[None]|snapshotTimeMillis[None]
+  26/12/18 05:54:17 INFO BigQueryDataSourceReaderContext: Got read session for GenericData{classInfo=[datasetId, projectId, tableId], {datasetId=northlight, projectId=your-project-id, tableId=trips_history}}: projects/your-project-id/locations/eu/sessions/CAISDF9tSnk1Zmg5emV1RhoCZXIaB3l1Z3JxZnY for application id: app-20261218055401851-0377
+  read 83,434,866 trips through the Storage Read API in 12.0 s; 79 read streams
+  26/12/18 05:54:17 INFO ReadSessionCreator: |creation a read session for table null, parameters: |selectedFields=[duration,bike_id,end_station_id,start_date],|filter=[(`bike_id` IS NOT NULL)]|snapshotTimeMillis[None]
+  26/12/18 05:54:18 INFO BigQueryDataSourceReaderContext: Got read session for GenericData{classInfo=[datasetId, projectId, tableId], {datasetId=northlight, projectId=your-project-id, tableId=trips_history}}: projects/your-project-id/locations/eu/sessions/CAISDGhKQV9mYUpERU0yVBoCZXIaB3l1Z3JxZnY for application id: app-20261218055401851-0377
+  aggregated 31,929 bikes in 35.1 s
+  bike 12816: 6,451 trips, 3,309.7 hours, 2015-01-04 to 2023-01-15
+  bike 12581: 7,514 trips, 3,227.2 hours, 2015-01-06 to 2022-09-09
+  bike 12904: 7,009 trips, 3,181.8 hours, 2015-01-06 to 2022-09-09
+  bike 452: 6,128 trips, 3,175.8 hours, 2015-01-08 to 2022-09-07
+  bike 4617: 6,573 trips, 3,142.5 hours, 2015-01-04 to 2022-09-09
+  wrote 31,929 rows to nl_scratch_ch23.ch23_bike_wear (direct write) in 4.0 s; whole job 55.0 s
+  Batch [nl-ch23-wear-1797573033] finished.
+gcloud returned 0 after 149 s (submit to finish, wall clock)
+reading the batch every 30 s for up to 10 minutes, from 05:55:12 UTC
+  +   0 s: state SUCCEEDED, ended 05:55:02 UTC, approximateUsage None
+  +  31 s: state SUCCEEDED, ended 05:55:02 UTC, approximateUsage None
+  +  61 s: state SUCCEEDED, ended 05:55:02 UTC, approximateUsage {'milliDcuSeconds': '853200', 'shuffleStorageGbSeconds': '86400', 'acceleratorType': 'UNSPECIFIED'}
+  = 0.237 DCU-hours, 24.000 GB-hours shuffle
+
+== ch23_usage cleanup
+Spark batches labelled ch23 deleted: done
+Spark connection eu.nl-ch23-spark, its grants: done
+dataset nl_scratch_ch23 deleted: done
+service account nl-ch23-spark and its grants: done
+lab bucket deleted: done
+  subnet gone after 13 s
+network nl-ch23-net (firewall, subnet) deleted: done
+Spark batches labelled ch23 in europe-west4: []
+connections in eu named nl-ch23: []
+datasets named nl_scratch_ch23: []
+service accounts named nl-ch23: []
+project IAM members containing nl-ch23: 0
+buckets named *-nl-ch23: []
+networks named nl-ch23: []
+firewall rules named nl-ch23: []
+buckets named dataproc-* (made by the service if no staging bucket is given): 0
+ended 2026-12-18 05:57:33 UTC

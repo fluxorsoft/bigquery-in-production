@@ -330,7 +330,8 @@ Run on 2026-12-18 from 04:45 UTC, alongside the live checks of chapters 1 to 16.
 | ch18 | `roles/bigquery.metadataViewer` on the project for the signed-in owner | free | 04:46:12, again 04:53:21 | 04:46:34; **kept until the day-1 re-run on or after 2026-12-19 04:53 UTC** | 0 |
 | ch21 | Service account `nl-ch21-runner` and grants, Dataform repositories `nl-ch21-repo` and `nl-ch21-remote` (europe-west4), release and workflow configurations (a 3-minute cron), secret `nl-ch21-git-token` (a placeholder), datasets `nl_scratch_ch21_dataform*` | 4 scheduled runs, 1 invocation | 05:14 | 05:28 | 0 |
 | ch22 | Pub/Sub to BigQuery flex template job, 1 x e2-standard-2, private subnet; network, subnet, firewall, service account, bucket, topic, subscription, dataset `nl_ch22_stream` | TotalVcpuTime 258 s, 1,059,051 MB-s memory, 3,878 GB-s disk; 4 minutes | 05:23 | 05:31 | about 0.01 |
-| ch24 | Reservation `nl-ch24-shared` (Enterprise, baseline 0, max 50) with a CONTINUOUS assignment for the project; two continuous queries; dataset `nl_scratch_ch24` | 400 slot-minutes (RESERVATIONS_TIMELINE) | 05:00:32 | 05:09:03 | 0.44 |
+| ch24 | Reservation `nl-ch24-shared` (Enterprise, baseline 0, max 50) with a CONTINUOUS assignment for the project; two continuous queries; dataset `nl_scratch_ch24` | 400 slot-minutes (RESERVATIONS_TIMELINE) | 05:00:32 | 05:09:03 (the dataset at 05:43:56, kept for the `after` step) | 0.44 |
+| ch23 | The chapter 23 batch again (network, bucket, service account, dataset from `labs/ch23/spark.py`), read until its usage showed | 0.237 DCU-hours, 24 GB-hours shuffle | 05:51 | 05:57 | 0.02 |
 | ch24 | Two refused reservation creates (max 20, baseline 20) | | 05:00 | refused | 0 |
 | ch25 | Datasets `nl_scratch_ch25_*`, service accounts `nl-ch25-fares/ops/council` and Job User grants | | 05:05 | 05:08 (a leftover jobUser binding of a deleted account removed by hand; cleanup now retries) | 0 |
 | ch26 | Reservation `nl-ch26-standard` (Standard, baseline 0, max 50), QUERY assignments for two service accounts only, then a second one named on the owner's jobs only | 150 slot-minutes (RESERVATIONS_TIMELINE) | 05:18:17, 05:27:46 | 05:24:18, 05:33:06 | 0.11 (2.5 slot-hours at USD 0.044) |
@@ -338,9 +339,10 @@ Run on 2026-12-18 from 04:45 UTC, alongside the live checks of chapters 1 to 16.
 | ch26 | Datasets `nl_scratch_ch26`, taxonomy, data policies, service accounts (two runs); Data Catalog API on and off | | 05:05 (first) | 05:33 | 0 |
 | ch28 | Datasets `nl_scratch_ch28_*`, clean rooms `nl_ch28_dcr_eu` and the default one (eu), listings, a query template, a subscription | | 05:11 (recorded run) | 05:12 | 0 |
 | All | Queries labelled `verify-ch18` to `verify-ch28` | 1,126 MiB billed (inside the free 1 TiB) | | | 0 (0.007 if the free tier were used up) |
-| All | **Total for this run** | | | | **about USD 0.57** |
+| All | **Total for this run** | | | | **about USD 0.59** |
 
 Measured, not estimated, from the billing export for the earlier lab runs (see `labs/verify/billing_reads.out.txt`):
-automatic lineage for **every** BigQuery job in the project while the Data Lineage API is on was 1.07 DCU-hours, GBP
-0.094, between 2026-12-17 22:00 and 2026-12-18 01:00 UTC, spread over six EU regions. No earlier ledger has a line for
-it.
+automatic lineage for **every** BigQuery job in the project while the Data Lineage API is on was 3.91 DCU-hours, GBP
+0.35, between 2026-12-17 22:00 and 2026-12-18 03:00 UTC, spread over seven EU regions; no earlier ledger has a line for
+it. The chapter 27 scans used 0.048 DCU-hours (GBP 0.0036), far below the ledger's worst case; the chapter 23 hour
+of batches 1.52 DCU-hours (GBP 0.077), inside its estimate.

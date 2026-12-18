@@ -1697,5 +1697,11 @@ docstring says what it makes, costs and deletes), outputs next to them.
 - **ch28** (`ch28_cleanrooms.py`): an `EU` clean room accepts `secureDcrEnabled: false` (omitted, it reads back true);
   the query template API flow reaches APPROVED once the routine is authorised and listed with restricted egress.
   `labs/ch28/sharing.py` now sends the field.
-- **Billing export** (`billing_reads.py`): automatic lineage, 1.07 DCU-hours (GBP 0.094) for the whole project from
-  2026-12-17 22:00 to 2026-12-18 01:00 UTC. See the chapter rows for the Spark, scan, copy and BigQuery ML reads.
+- **ch23** (`ch23_usage.py`): a batch's `approximateUsage` is empty for about a minute after it ends, then shows
+  (0.237 DCU-hours for the chapter's batch).
+- **ch19 metric** re-read at 07:40 UTC (`ch19_money_metric_reread.out.txt`): hours more than about six hours old now
+  match JOBS; later hours still have no point.
+- **Billing export and Catalog** (`billing_reads.py`, read 07:40 UTC, export to 03:00 UTC): lineage 3.91 DCU-hours
+  (GBP 0.35) for the whole project from 2026-12-17 22:00; data quality 0.032 and profile 0.016 DCU-hours; the
+  chapter 23 hour of batches 1.52 DCU-hours; no cross-region row yet for the chapter 29 copies (Catalog rate within
+  Europe USD 0.02 a GiB); no BigQuery ML SKU in the Catalog and only "Analysis" in the chapter 30 hour.

@@ -257,3 +257,13 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 |---|---|---|---|---|
 | Dataset `nl_scratch_ch33` (the broken nightly run, the dropped table) | small | 02:48 | 02:49 | 0 |
 | Queries (19 jobs, 2 failed on purpose) | 300 MiB billed | 02:48 | | 0 (USD 0.0018 at list price) |
+
+### Chapter 26: row and column security
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Dataset `nl_scratch_ch26` (trips, payments, row access policies, keysets; four runs) | small | 02:41 (first) | 03:19 (each run) | 0 |
+| Service accounts `nl-ch26-fares`, `nl-ch26-ops`, `nl-ch26-zone`, Job User, Token Creator for the person running the lab | | 02:41 (first) | 03:19 (each run) | 0 |
+| Taxonomy `nl-ch26-northlight` (eu) with two policy tags, data policies `nl_ch26_rider_hash` and `nl_ch26_payment_default` | | about 03:01 (first) | 03:19 (each run) | 0 |
+| Data Catalog API, turned on for each run and off again | | 02:41 | 03:19 | 0 |
+| Queries (recorded run) | 150 MiB billed | 03:13 | | 0 |

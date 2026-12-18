@@ -1,0 +1,98 @@
+Operation "operations/acat.p2-123456789012-398abf37-a600-419e-af62-5cbb9df51c10" finished successfully.
+Data Catalog API turned on for the policy tags
+started 2026-12-18 03:13:15 UTC
+
+== 1. trips and payments in a scratch dataset; three accounts with Job User and READER
+trips with a start zone: bytes_processed=8,773,224 bytes_billed=31,457,280 (30.0 MiB) slot_ms=8,579 elapsed_s=1.2 cache_hit=False
+payments: bytes_processed=6,893,991 bytes_billed=10,485,760 (10.0 MiB) slot_ms=1,953 elapsed_s=0.8 cache_hit=False
+the zone manager will look after the two busiest zones: ['z-24', 'z-28']
+service account for fares: created
+service account for ops: created
+service account for zone: created
+each account: Job User on the project, READER on the dataset; you: Token Creator on each account
+  fares count trips (no policies yet): OK (150858,)
+  ops   count trips (no policies yet): OK (150858,)
+  zone  count trips (no policies yet): OK (150858,)
+
+== 2. row access policies: the zone manager's two zones
+row access policy zone_manager: start_zone IN ('z-24', 'z-28'): bytes_billed=0 elapsed_s=0.6
+  zone  trips and zones it can see: OK (13585, 2)
+  ops   trips and zones it can see: OK (0, 0)
+  you   trips and zones it can see: OK (0, 0)
+row access policy operations_all: TRUE for ops and fares: bytes_billed=0 elapsed_s=0.5
+  zone  trips and zones it can see: OK (13585, 2)
+  ops   trips and zones it can see: OK (150858, 30)
+  you   trips and zones it can see: OK (0, 0)
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  API: policy operations_all, grantees not returned
+  API: policy zone_manager, grantees not returned
+  zone  trips in a zone it does not manage (a filter, not an error): OK (0,)
+
+== 3. a taxonomy with two policy tags (fine-grained access control on)
+taxonomy 'nl-ch26-northlight' in eu, policy types ['FINE_GRAINED_ACCESS_CONTROL']
+  policy tag payment_detail: HTTP 200
+  policy tag rider_identity: HTTP 200
+
+== 4. the payment columns and the rider id tagged: who can still read them?
+tagged payments: {'amount_pence': 'payment_detail', 'method': 'payment_detail', 'partner_ref': 'payment_detail', 'rider_id': 'rider_identity'}
+tagged trips: {'rider_id': 'rider_identity'}
+  fares sum amount_pence: REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : payment_detail" on column your-project-id.nl_scratch_ch26.payments.amount_pence.; reason: accessDenied, location: project
+  ops   sum amount_pence: REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : payment_detail" on column your-project-id.nl_scratch_ch26.payments.amount_pence.; reason: accessDenied, location: project
+  you   sum amount_pence: REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : payment_detail" on column your-project-id.nl_scratch_ch26.payments.amount_pence.; reason: accessDenied, location: project
+  ops   SELECT * EXCEPT the tagged columns: OK ('p-200701846', 200701846, 'GBP', 'captured', datetime.datetime(2026, 12, 8, 6, 19, 22, tzinfo=datetime.timezone.utc), datetime.date(2026, 12, 8))
+  ops   COUNT(*): OK (72920,)
+
+== 5. Fine-Grained Reader on payment_detail for the fares team
+granted: fares gets Fine-Grained Reader on the policy tag payment_detail (HTTP 200)
+  fares sum amount_pence by status: OK ('captured', 19329570); ('failed', 257600); ('refunded', 164280)
+  fares rider_id (another tag): REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : rider_identity" on column your-project-id.nl_scratch_ch26.payments.rider_id.; reason: accessDenied, location: projects/12
+
+== 6. dynamic data masking for operations: SHA-256 for riders, default values for payments
+data policy nl_ch26_rider_hash on rider_identity: SHA256 (HTTP 200)
+  granted: ops gets Masked Reader on it (HTTP 200)
+data policy nl_ch26_payment_default on payment_detail: DEFAULT_MASKING_VALUE (HTTP 200)
+  granted: ops gets Masked Reader on it (HTTP 200)
+  ops   a payment row: OK ('p-200000007', '4udPCYWozyvH9n3otWtbZfvhmLVaXWIC/Fwv/1P/mu0=', 0, '', ''); ('p-200000009', 'APmwyjpU3DlrkHrUwN2vCnLE3oewlak3W+rMYDUpr4k=', 0, '', '') (after 94 s of retries)
+  fares the same row: REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : rider_identity" on column your-project-id.nl_scratch_ch26.payments.rider_id.; reason: accessDenied, location: projects/12
+  ops   distinct riders (hashes still count and join): OK (11953,)
+  ops   SUM(amount_pence) under DEFAULT_MASKING_VALUE: OK (0,)
+
+== 7. the encryption functions: a pseudonym that joins, ciphertext that does not
+two keysets in a table: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=904 elapsed_s=0.7 cache_hit=False
+DETERMINISTIC_ENCRYPT: the same rider always gets the same key: bytes_processed=1,508,851 bytes_billed=20,971,520 (20.0 MiB) slot_ms=182 elapsed_s=0.1 cache_hit=False
+  r-000001 -> AVAyZ4B+X1Blzxl3b1JbU8wAUx5As1QU... -> r-000001
+  r-000002 -> AVAyZ4DSRszVBMrLx3tOQTVb6HZg7mS6... -> r-000002
+  11,953 riders, 11,953 distinct keys: one to one, so counts and joins still work
+AEAD.ENCRYPT: random, so never the same twice: bytes_processed=2,270,976 bytes_billed=20,971,520 (20.0 MiB) slot_ms=107 elapsed_s=0.1 cache_hit=False
+  partner_ref of 16 characters -> 49 bytes of ciphertext; equal when encrypted twice: False
+DLP_DETERMINISTIC_ENCRYPT (format-preserving, needs a Cloud KMS key; none made by this lab): REFUSED BadRequest: Incompatible CryptoKey location. Resource location: europe, Key location: eu; error in DLP_DETERMINISTIC_ENCRYPT expression; reason: invalidQuery, location: query, message: Incompatible CryptoKey location. Re
+
+== 8. what this lab ran, by principal
+  nl-ch26-fares (service account)    5 jobs,  3 refused, billed 10 MiB
+  nl-ch26-ops (service account)     17 jobs,  9 refused, billed 20 MiB
+  nl-ch26-zone (service account)     4 jobs,  0 refused, billed 0 MiB
+  you                               14 jobs,  2 refused, billed 120 MiB
+
+== 9. clean up: dataset, taxonomy, data policies, accounts, grants (and the listing that proves it)
+dataset nl_scratch_ch26 deleted (tables, row access policies, keysets)
+data policy nl_ch26_payment_default deleted (HTTP 200)
+data policy nl_ch26_rider_hash deleted (HTTP 200)
+taxonomy nl-ch26-northlight deleted with its policy tags (HTTP 200)
+service account for fares: deleted
+service account for ops: deleted
+service account for zone: deleted
+datasets named nl_scratch_ch26: []
+data policies in eu: []
+taxonomies in eu: []
+service accounts named nl-ch26: []
+project IAM bindings naming nl-ch26: 0
+Operation "operations/acat.p17-123456789012-50c21ec4-79c4-4280-b41c-41e913e3cdca" finished successfully.
+Data Catalog API turned off again
+ended 03:19:52 UTC

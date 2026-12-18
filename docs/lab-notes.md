@@ -1415,6 +1415,50 @@ Measured (recorded run):
 - The lab: 19 jobs (2 failed on purpose), 300 MiB billed (USD 0.0018 at list price, 0 inside the free tier). Several
   repeat queries in the recorded run were cache hits (0 bytes).
 
+## Chapter 26: row and column security
+
+What ran (`labs/ch26/run.sh`, recorded 2026-12-18 03:13:15 to 03:19:52 UTC after three runs that stopped on lab bugs):
+Northlight's 150,858 generated trips (with a start zone) and 72,920 payments in `nl_scratch_ch26`; three service
+accounts (`nl-ch26-fares`, `nl-ch26-ops`, `nl-ch26-zone`) with Job User and READER on the dataset, queried by
+impersonation; row access policies; a policy tag taxonomy `nl-ch26-northlight` in `eu` with `payment_detail` and
+`rider_identity`; Fine-Grained Reader; two data masking policies; the encryption functions. The lab turns the Data
+Catalog API on for the run and off again at the end. All on demand: the edition rules for reservations (row and
+column security not in Standard) were not run.
+
+Measured (recorded run):
+- **The first row access policy hides every row from everyone it does not name, the owner included.** With only
+  `zone_manager` (`start_zone IN ('z-24', 'z-28')`, granted to the zone account): zone 13,585 trips in 2 zones; ops
+  0; you (project owner) 0. After `operations_all` (`FILTER USING (TRUE)` for ops and fares): ops 150,858 in 30 zones;
+  you still 0. A query for a zone it does not manage gives the zone manager 0 rows, not an error.
+- `INFORMATION_SCHEMA.ROW_ACCESS_POLICIES` has no grantee column (`Unrecognized name: grantee_list`) and the
+  `rowAccessPolicies` API did not return grantees either. **Surprise: the view listed each policy four times**, one
+  row per earlier run of the lab: the dataset was deleted and re-made with the same name between runs, and the
+  policies of the deleted tables were still listed (3 rows each in the run before, 4 in the recorded one).
+- **Policy tags:** once the columns are tagged, a query that touches one is refused for everyone without a role on
+  the tag, the owner included: `Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get
+  permission to get data protected by policy tag "nl-ch26-northlight : payment_detail" on column
+  ...nl_scratch_ch26.payments.amount_pence`. `SELECT * EXCEPT` the tagged columns works, and so does `COUNT(*)`
+  (72,920).
+- **Fine-Grained Reader** on `payment_detail` for fares: the sum by status worked at once (captured 19,329,570 pence,
+  failed 257,600, refunded 164,280); `rider_id` (the other tag) still refused.
+- **Masking for ops:** `SHA256` on `rider_identity` and `DEFAULT_MASKING_VALUE` on `payment_detail`, Masked Reader
+  for ops on both. **The masked values reached ops after 94 s of retries** (82 s in the run before): the rider id as a
+  base64 SHA-256, `amount_pence` 0, `method` and `partner_ref` ''. Hashes still count and join: 11,953 distinct riders
+  masked or not. `SUM(amount_pence)` under the default mask: 0, silently. Fares, with no role on `rider_identity`, is
+  still refused for a row that includes `rider_id`.
+- **Encryption functions:** two keysets made in SQL (`KEYS.NEW_KEYSET`); `DETERMINISTIC_ENCRYPT` gives each rider one
+  key that decrypts back (11,953 riders, 11,953 distinct keys: counts and joins still work); `AEAD.ENCRYPT` of a
+  16-character `partner_ref` gives 49 bytes and a different ciphertext each time.
+- `DLP_DETERMINISTIC_ENCRYPT` (format-preserving, needs a Cloud KMS key) was not run with a real key (no KMS key made).
+  With a made-up key path in location `eu` the query was refused before any key was read: `Incompatible CryptoKey
+  location. Resource location: europe, Key location: eu`, so the key ring must be in the `europe` multi-region for
+  `EU` data.
+- Jobs: fares 5 (3 refused), ops 17 (9 refused), zone 4, you 14 (2 refused); 150 MiB billed in all, USD 0 inside the
+  free tier.
+- Trial findings: a second `CREATE OR REPLACE ROW ACCESS POLICY` job comes back with no byte counts (the client's
+  `total_bytes_processed` is `None`), and `keys` cannot be a column alias read from a Python row (it is the row's own
+  method).
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

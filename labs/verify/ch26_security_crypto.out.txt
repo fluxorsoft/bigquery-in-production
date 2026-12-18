@@ -1,0 +1,23 @@
+started 2026-12-18 05:27:42 UTC
+
+== ch26_security standard_crypto
+reservation nl-ch26-standard (Standard, autoscale max 50, no assignment): HTTP 200 at 05:27:46 UTC
+  you   AEAD.ENCRYPT with a new keyset: OK (41,) [reservation: nl-ch26-standard]
+  you   DETERMINISTIC_ENCRYPT round trip: OK ('r-000123',) [reservation: nl-ch26-standard]
+  you   FPE_ENCRYPT with a raw FPE_FF1 keyset: OK (16,) [reservation: nl-ch26-standard]
+
+== ch26_security cleanup
+reservation nl-ch26-standard: deleted 05:33:06 UTC
+grant on the key: none to remove
+dataset nl_scratch_ch26 deleted (tables, row access policies, keysets)
+service account for fares: none to delete
+service account for ops: none to delete
+service account for zone: none to delete
+datasets named nl_scratch_ch26: []
+data policies in eu: []
+taxonomies in eu: 403
+service accounts named nl-ch26: []
+project IAM bindings naming nl-ch26: 0
+listing: reservations in EU []
+listing: versions of nl-ch26-kek [('1', 'DESTROY_SCHEDULED')]
+ended 2026-12-18 05:33:34 UTC

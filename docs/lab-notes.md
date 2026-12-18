@@ -1476,7 +1476,8 @@ Measured (recorded run):
   237.13 GiB = 0.232 TiB of the free 1 TiB (USD 1.45 at list price without the free tier)**; storage 1.08 GiB physical
   in BigQuery, 1.81 GiB in the raw bucket (USD 0.036 a month); no reservations or assignments in `EU`, no running jobs.
   These whole-project figures include every lab run that day.
-- The lab: 19 jobs (2 failed on purpose), 300 MiB billed (USD 0.0018 at list price, 0 inside the free tier). Several
+- The lab: 19 jobs (2 failed on purpose), 100.0 MiB billed (USD 0.0006 at list price, 0 inside the free tier), as
+  `run.out.txt` step 9 prints (an earlier note said 300 MiB; the recording wins). Several
   repeat queries in the recorded run were cache hits (0 bytes).
 
 ## Chapter 26: row and column security
@@ -1659,3 +1660,42 @@ Measured (recorded run):
   example; JOBS gives no reason. SEARCH as an account with only Job User: "User does not have permission to query
   table"; with Data Viewer on the table, 167 rows. Straight after BI Engine was set to 0, the CURRENT_TIMESTAMP() query
   billed 10 MiB with BI Engine DISABLED, NO_RESERVATION (the recorded 0 did not recur).
+
+## Live checks after proofreading, chapters 17 to 33 (2026-12-18)
+
+Scripts in `labs/verify/` (one module per chapter, run with `bash labs/verify/run.sh <module> <step> ...`; each
+docstring says what it makes, costs and deletes), outputs next to them.
+
+- **ch18** (`ch18_storage.py`): `tables.get` has no fail-safe field (`num*` keys listed). `labs/ch18/storage.py` now
+  reads fail-safe bytes from `TABLE_STORAGE` and prints n/a when the view refuses, so step 2's fail-safe column is no
+  longer a silent 0; `run.out.txt` predates the fix. As the owner with `roles/bigquery.metadataViewer`, TABLE_STORAGE
+  answered at once but listed only `northlight.vans`; without the role, ten refusals in five minutes. The role was
+  granted again at 2026-12-18 04:53:21 UTC and **stays until the day-1 re-run**, on or after 2026-12-19 04:53 UTC:
+  `bash labs/verify/run.sh ch18_storage read models revoke 2>&1 | tee labs/verify/ch18_storage_day1.out.txt`
+  (`revoke` removes the grant).
+- **ch19** (`ch19_money.py`): script parents are 226 jobs, 3.24 GiB and 1.05 slot-hours of the month to the recorded
+  run; `labs/ch19/money.py` month() now prints them and the month without them. `query/scanned_bytes_billed` had points
+  for only three of the eleven hours when read at 04:56 UTC; `query/statement_scanned_bytes_billed` showed a known
+  query's minute 124 s after it ended. Re-read the hourly metric after 2026-12-18 10:30 UTC:
+  `bash labs/verify/run.sh ch19_money metric`.
+- **ch20** (`ch20_merge.py`): each incremental MERGE lists three `referenced_tables`.
+- **ch21** (`ch21_dataform.py`): with Token Creator only, a workflow configuration's scheduled runs fail "ERROR code 7:
+  The caller does not have permission to act as service account" and make no invocation (seen only in
+  `recentScheduledExecutionRecords`); with Service Account User they run. `labs/ch21/orchestrate.py` now grants it. A
+  repository linked to a git remote accepts a release schedule. Managed Airflow DCUs not measured (cost).
+- **ch22** (`ch22_template.py`): the Pub/Sub to BigQuery flex template wrote 60 of 60 JSON readings; 4 minutes, 258
+  vCPU-seconds.
+- **ch24** (`ch24_reservations.py`): max 20 and baseline 20 refused; two continuous queries shared one 50-slot
+  reservation (never above 50), 400 slot-minutes, USD 0.44. RESERVATIONS_TIMELINE had only half the minutes when read
+  straight after; read it again half an hour later.
+- **ch25** (`ch25_access.py`): WRITER on the view's dataset alone cannot replace an authorised view; Deny Admin is
+  refused on a project. `labs/ch25/access.py` cleanup now retries the jobUser removal (an ETag clash once left a
+  deleted account's binding, removed by hand).
+- **ch26** (`ch26_security.py`): ROW_ACCESS_POLICIES keeps rows of deleted tables; FPE with a KMS-wrapped keyset and
+  the DLP functions round-trip; in a Standard reservation every query on a table with row policies or column tags
+  fails (InternalServerError), while AEAD, deterministic and FPE encryption run.
+- **ch28** (`ch28_cleanrooms.py`): an `EU` clean room accepts `secureDcrEnabled: false` (omitted, it reads back true);
+  the query template API flow reaches APPROVED once the routine is authorised and listed with restricted egress.
+  `labs/ch28/sharing.py` now sends the field.
+- **Billing export** (`billing_reads.py`): automatic lineage, 1.07 DCU-hours (GBP 0.094) for the whole project from
+  2026-12-17 22:00 to 2026-12-18 01:00 UTC. See the chapter rows for the Spark, scan, copy and BigQuery ML reads.

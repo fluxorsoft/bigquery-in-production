@@ -52,6 +52,18 @@ def _n(t, k):
     return int(t.get(k) or 0)
 
 
+def _fail_safe(c):
+    """Fail-safe bytes per table from the region-level TABLE_STORAGE view ({} if it refuses or has no rows yet):
+    the table resource that tables.get returns has no fail-safe field."""
+    try:
+        _, rows = run(c, """SELECT table_schema, table_name, fail_safe_physical_bytes AS fs
+            FROM `region-eu`.INFORMATION_SCHEMA.TABLE_STORAGE
+            WHERE table_schema IN ('northlight', 'northlight_landing') AND NOT deleted""")
+        return {(r.table_schema, r.table_name): r.fs or 0 for r in rows}
+    except Exception:      # noqa: BLE001 refused (no project-level metadata permission) or not turned on
+        return {}
+
+
 def _dataset(ds_id, billing="PHYSICAL", **opts):
     c = clients.bq()
     ds = bigquery.Dataset(f"{P}.{ds_id}")
@@ -81,18 +93,22 @@ def billing_models():
         print(f"dataset {ds}: storage_billing_model {d.storage_billing_model}, default time travel"
               f" {d.max_time_travel_hours or 168} hours")
     tot = {"la": 0, "ll": 0, "pa": 0, "pl": 0, "tt": 0, "fs": 0}
-    print("table (tables.get)                          logical      physical  ratio  time travel  fail-safe")
+    fail_safe = _fail_safe(c)
+    print("table (tables.get; fail-safe from TABLE_STORAGE) logical  physical  ratio  time travel  fail-safe")
     for ds in (config.CORE, config.LANDING):
         for t in c.list_tables(f"{P}.{ds}"):
             b = _table(ds, t.table_id)
             la, ll = _n(b, "numActiveLogicalBytes"), _n(b, "numLongTermLogicalBytes")
             pa, pl = _n(b, "numActivePhysicalBytes"), _n(b, "numLongTermPhysicalBytes")
-            tt, fs = _n(b, "numTimeTravelPhysicalBytes"), _n(b, "numFailsafePhysicalBytes")
-            for k, v in zip(tot, (la, ll, pa, pl, tt, fs)):
+            # tables.get has no fail-safe field (verified 2026-12-18): it comes from the region-level view
+            tt, fs = _n(b, "numTimeTravelPhysicalBytes"), fail_safe.get((ds, t.table_id))
+            for k, v in zip(tot, (la, ll, pa, pl, tt, fs or 0)):
                 tot[k] += v
             ratio = f"{(la + ll) / (pa + pl):.1f}" if pa + pl else "n/a"
             print(f"  {ds + '.' + t.table_id:42s} {size(la + ll):>10s} {size(pa + pl):>11s} {ratio:>6s}"
-                  f" {size(tt):>11s} {size(fs):>10s}")
+                  f" {size(tt):>11s} {size(fs) if fs is not None else 'n/a':>10s}")
+    if not fail_safe:
+        print("  fail-safe n/a: TABLE_STORAGE has no row for these tables yet, or refused you (section 18.4)")
     logical = (tot["la"] + tot["ll"]) / GIB
     physical = (tot["pa"] + tot["pl"]) / GIB
     print(f"total logical {logical:.2f} GiB (long-term {tot['ll'] / GIB:.2f}); total physical {physical:.2f} GiB"

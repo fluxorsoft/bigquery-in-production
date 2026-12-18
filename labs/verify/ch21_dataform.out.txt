@@ -1,0 +1,60 @@
+started 2026-12-18 05:14:04 UTC
+
+== ch21_dataform setup
+service account nl-ch21-runner: created
+  BigQuery Job User on the project: granted
+  WRITER on nl_scratch_ch21_dataform: granted
+  WRITER on nl_scratch_ch21_dataform_assertions: granted
+  READER on northlight: granted
+  READER on northlight_landing: granted
+  Token Creator on the runner for the Dataform service agent: granted
+repository nl-ch21-repo in europe-west4 (no git remote): HTTP 200
+workspace dev: HTTP 200
+  8 files from elt/dataform written to the workspace
+  installNpmPackages: HTTP 200
+  commit the workspace: HTTP 200
+  push it to main: HTTP 200
+  repository read back: strictActAsChecks=None
+waiting 90 s for the grants to apply
+
+== ch21_dataform release
+release configuration 'nightly' without a schedule: HTTP 200
+  compile it now: HTTP 200; compilation errors 0
+  the release points at that compilation: HTTP 200
+
+== ch21_dataform fire_token_only
+workflow configuration 'nightly-marts', cron '*/3 * * * *' UTC, runs as nl-ch21-runner: HTTP 200 at 05:16:29 UTC
+the Dataform service agent holds Token Creator on the runner, not Service Account User
+  no invocation from the workflow configuration within 8 minutes
+
+== ch21_dataform fire_with_user
+the configuration's scheduled runs so far (Token Creator only):
+  scheduled run 05:18:00 UTC: ERROR code 7: The caller does not have permission to act as service account: SERVICE_ACCOUNT[your-project-id].
+  scheduled run 05:21:00 UTC: ERROR code 7: The caller does not have permission to act as service account: SERVICE_ACCOUNT[your-project-id].
+  scheduled run 05:24:00 UTC: ERROR code 7: The caller does not have permission to act as service account: SERVICE_ACCOUNT[your-project-id].
+granted the Dataform service agent Service Account User on the runner at 05:24:46 UTC: OK
+  invocation started 05:27:00 UTC by the workflow configuration: FAILED; 14 actions, 13 succeeded; failure: Query error: Assertion failed, expected zero rows. at [22:7]
+  scheduled run 05:27:00 UTC: started 1797571620-b8211f73-0059-4f23-b009-9a1ad4a2d18a
+
+== ch21_dataform remote
+secret nl-ch21-git-token (a placeholder, not a real token): HTTP 200
+  version: HTTP 200
+  Secret Accessor on the secret for the Dataform service agent: HTTP 200
+repository nl-ch21-remote linked to a git remote (placeholder URL): HTTP 200
+  read back: strictActAsChecks=None, git remote set: True
+release configuration with a schedule (04:00 London time) in the linked repository: HTTP 200
+  read back: cron '0 4 * * *' Europe/London
+
+== ch21_dataform cleanup
+workflowConfigs nightly-marts: delete HTTP 200
+releaseConfigs nightly: delete HTTP 200
+repository nl-ch21-remote: delete HTTP 200
+Dataform workspace deleted (HTTP 200), repository nl-ch21-repo deleted (HTTP 200)
+secret nl-ch21-git-token: delete HTTP 200
+runner nl-ch21-runner: READER on the sources removed, Job User removed, account deleted
+datasets nl_scratch_ch21_dataform, nl_scratch_ch21_dataform_assertions deleted
+listing: Dataform repositories in europe-west4: []
+listing: secrets named nl-ch21: []
+listing: datasets named nl_scratch_ch21*: []
+listing: service accounts named nl-ch21-runner: []
+ended 2026-12-18 05:28:08 UTC

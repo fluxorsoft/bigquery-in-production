@@ -1,0 +1,25 @@
+started 2026-12-18 05:00:17 UTC
+
+== ch24_reservations small
+{"edition": "ENTERPRISE", "slotCapacity": 0, "autoscale": {"maxSlots": 20}}: REFUSED HTTP 400: Autoscale max_slots must be a multiple of 50 (got 20).
+{"edition": "ENTERPRISE", "slotCapacity": 20}: REFUSED HTTP 400: When baseline slots are not covered by committed slots, slot_capacity must be a multiple of 50 (got 20).
+
+== ch24_reservations shared
+dataset nl_scratch_ch24: readings, alerts_a, alerts_b
+reservation nl-ch24-shared: Enterprise, baseline 0, autoscale max 50, created 05:00:32 UTC
+assignment: the project, job type CONTINUOUS, 05:00:32 UTC
+  query a: refused for now: Continuous queries require the project to have a CONTINUOUS assignment to a reservation. No such reservation was found in region EU.
+  query a: refused for now: Continuous queries require the project to have a CONTINUOUS assignment to a reservation. No such reservation was found in region EU.
+  query a: refused for now: Continuous queries require the project to have a CONTINUOUS assignment to a reservation. No such reservation was found in region EU.
+continuous query a submitted 05:02:15 UTC: state RUNNING 10 s later
+continuous query b submitted 05:02:26 UTC: state RUNNING 10 s later
+after 364 s: 90 rows written; query states ['RUNNING', 'RUNNING']
+rows with bikes <= 1 written: 64; copied by query a: 61; by query b: 61
+cancelled nl-ch24-shared-b-2... 05:09:01 UTC
+cancelled nl-ch24-shared-a-9... 05:09:02 UTC
+assignment deleted (HTTP 200) 05:09:03 UTC
+reservation nl-ch24-shared: deleted 05:09:03 UTC
+listing: reservations in EU []
+listing: assignments in EU []
+(the runner stopped here with a shell syntax error, because run.sh was edited while this run was reading it; the
+ cleanup step above had finished, and no 'ended' line was printed)

@@ -151,8 +151,11 @@ def zone_table():
 
 
 def clean_room():
+    # secureDcrEnabled false: ad hoc aggregated queries under the analysis rules. Left out, a region where the new
+    # default has arrived makes a templates-only clean room (EU did on 2026-12-17; see labs/verify/ch28_cleanrooms.py)
     st, d = rest("POST", f"{AH}/{EW4}/dataExchanges", {"displayName": "Northlight & the council trip flows",
-                                                      "sharingEnvironmentConfig": {"dcrExchangeConfig": {}}},
+                                                      "sharingEnvironmentConfig": {"dcrExchangeConfig": {
+                                                          "secureDcrEnabled": False}}},
                  params={"dataExchangeId": CLEAN_ROOM})
     _show(f"data clean room {CLEAN_ROOM} in {EW4}", st, d, ["sharingEnvironmentConfig"])
     st, d = rest("POST", f"{AH}/{EW4}/dataExchanges/{CLEAN_ROOM}/listings", {
@@ -215,7 +218,8 @@ def council_queries():
 
 
 def query_template():
-    """A query template: the council may run only this shape of query (Preview at the time of writing)."""
+    """A query template: the council may run only this shape of query (GA since 11 August 2026). This step submits
+    and calls approve only; the full approval (routine, routine listing, approve) is in labs/verify/ch28_cleanrooms.py."""
     qt = f"{AH}/{EW4}/dataExchanges/{CLEAN_ROOM}/queryTemplates"
     import subprocess
     me = subprocess.run([clients.GCLOUD, "config", "get-value", "account"], capture_output=True, text=True).stdout.strip()

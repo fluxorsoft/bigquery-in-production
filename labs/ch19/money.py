@@ -49,6 +49,13 @@ def month():
               f" {r.slot_hours or 0:8.2f} slot-hours")
     print(f"  month to date: {size(tb)} billed = {tb / 2**40:.3f} TiB = {tb / 2**40 / FREE_TIB:.1%} of the free 1 TiB;"
           f" USD {_usd(tb):.2f} at list price, USD {max(0, _usd(tb) - FREE_TIB * ON_DEMAND_PER_TIB):.2f} after the free tier")
+    # A script's parent row repeats its children's totals (the JOBS page): count it once
+    _, rows = run(c, f"""SELECT COUNT(*) AS jobs, SUM(total_bytes_billed) AS billed, SUM(total_slot_ms) / 3600000 AS sh
+        FROM `region-eu`.INFORMATION_SCHEMA.JOBS_BY_PROJECT
+        WHERE creation_time >= {MONTH_START} AND statement_type = 'SCRIPT'""")
+    sp = rows[0]
+    print(f"  of which script parents (their children are counted too): {sp.jobs:,} jobs, {size(sp.billed or 0)},"
+          f" {sp.sh or 0:.2f} slot-hours; the month without them: {size(tb - (sp.billed or 0))}")
 
 
 def by_label():

@@ -249,8 +249,14 @@ def cleanup():
         c.delete_dataset(f"{P}.{ds_id}", delete_contents=True, not_found_ok=True)
     print(f"datasets {CORE}, {SHARE} deleted (tables, views, function, table IAM, access lists)")
     for team in TEAMS:
-        _gcloud("projects", "remove-iam-policy-binding", P, f"--member=serviceAccount:{SA[team]}",
-                "--role=roles/bigquery.jobUser", "--condition=None", "--format=none")
+        # a concurrent change to the project's IAM policy (another lab, another person) makes this fail with an etag
+        # clash, which once left a deleted account's binding behind: try again a few times
+        for attempt in range(5):
+            r = _gcloud("projects", "remove-iam-policy-binding", P, f"--member=serviceAccount:{SA[team]}",
+                        "--role=roles/bigquery.jobUser", "--condition=None", "--format=none")
+            if r.returncode == 0 or "not found" in r.stderr.lower() or "does not exist" in r.stderr.lower():
+                break
+            time.sleep(5 * (attempt + 1))
         r = _gcloud("iam", "service-accounts", "delete", SA[team], f"--project={P}", "--quiet")
         print(f"service account for {team}: {'deleted' if r.returncode == 0 else 'none to delete'}")
     print(f"datasets named nl_scratch_ch25*: {[d.dataset_id for d in c.list_datasets() if d.dataset_id.startswith('nl_scratch_ch25')]}")

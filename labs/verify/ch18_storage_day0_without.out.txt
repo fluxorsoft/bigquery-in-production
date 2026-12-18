@@ -1,0 +1,25 @@
+started 2026-12-18 04:46:26 UTC
+
+== revoke
+removed roles/bigquery.metadataViewer from the signed-in owner
+listing: the owner holds Metadata Viewer on the project: no
+ended 04:46:34 UTC
+started 2026-12-18 04:48:05 UTC
+
+== read
+project options about storage: [('enable_info_schema_storage', 'true')]
+  attempt 1: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 2: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 3: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 4: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 5: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 6: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 7: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 8: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 9: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+  attempt 10: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query
+
+== grant
+granted roles/bigquery.metadataViewer on the project to the signed-in owner
+granted at 2026-12-18 04:53:21 UTC
+ended 04:53:21 UTC

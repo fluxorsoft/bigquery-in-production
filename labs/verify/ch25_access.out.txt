@@ -1,0 +1,56 @@
+started 2026-12-18 05:05:51 UTC
+
+== ch25_access setup
+core.trips: Northlight's generated trips with a start zone: bytes_processed=8,773,224 bytes_billed=31,457,280 (30.0 MiB) slot_ms=7,312 elapsed_s=1.7 cache_hit=False
+core.payments: the payment files: bytes_processed=6,893,991 bytes_billed=10,485,760 (10.0 MiB) slot_ms=1,851 elapsed_s=1.2 cache_hit=False
+service account for fares: created
+service account for ops: created
+service account for council: created
+  fares: BigQuery Job User on the project granted; Token Creator on the account for you granted
+  ops: BigQuery Job User on the project granted; Token Creator on the account for you granted
+  council: BigQuery Job User on the project granted; Token Creator on the account for you granted
+  waiting 60 s for IAM to apply
+
+== ch25_access dataset_role
+granted: ops gets READER (BigQuery Data Viewer) on the dataset core
+  ops      count core.trips: OK (150858,) (after 5 s of retries)
+  ops      sum core.payments (same dataset): OK (19751450,)
+  fares    count core.trips (no grant): REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+
+== ch25_access authorised_view
+view share.trips_by_zone_hour: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+granted: council gets READER on the dataset share (not on core)
+  council  count share.trips_by_zone_hour: REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+authorised: the view share.trips_by_zone_hour on the dataset core
+  council  busiest zone through the view: OK ('z-24', 6829)
+  council  count core.trips directly: REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+the same view replaced (CREATE OR REPLACE, one column more): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+  council  the replaced view: OK (150590,)
+
+== ch25_access writer_replace
+granted: fares gets WRITER on the dataset share (nothing on core)
+  fares   CREATE OR REPLACE the authorised view (one column more: a rider id): REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_sc
+  the view's columns now: ['start_zone', 'hour', 'trips', 'riders']
+  council  the view after the attempt: OK (9145,)
+
+== ch25_access deny_admin
+grant Deny Admin on the project: REFUSED ERROR: Policy modification failed. For a binding with condition, run "gcloud alpha iam policies lint-condition" to identify issues in condition.
+ERROR: (gcloud.projects.add-iam-policy-binding) INVALID_ARGUMENT: Role roles/iam.denyAdmin is not supported for this resource.
+
+== ch25_access deny
+  ops      count core.trips before the deny policy: OK (150858,)
+create deny policy: REFUSED HTTP 403: {'code': 403, 'message': 'Permission iam.googleapis.com/denypolicies.create denied on resource cloudresourcemanager.googleapis.com/projects/your-project-id', 'status': 'PERMISSION_DENIED', 'details': [{'@type': 'type.googleapis.com/google.rpc.ErrorInfo', 'reason': 'IAM_PERMISSION_DENIED', 'domain': 'iam.googleapis.com', 'metadata': {'resource': 'projects/123456789012', 'permission': 'iam.googleapis.com/d
+
+== ch25_access cleanup
+deny policy delete: HTTP 403
+datasets nl_scratch_ch25_core, nl_scratch_ch25_share deleted (tables, views, function, table IAM, access lists)
+service account for fares: deleted
+service account for ops: deleted
+service account for council: deleted
+datasets named nl_scratch_ch25*: []
+service accounts named nl-ch25: []
+project IAM bindings naming nl-ch25: 1
+deny policies on the project: []
+Deny Admin: none to remove
+listing: Deny Admin bindings on the project: 0
+ended 2026-12-18 05:14:45 UTC

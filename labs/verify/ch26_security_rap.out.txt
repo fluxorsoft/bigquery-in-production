@@ -1,0 +1,148 @@
+started 2026-12-18 05:05:15 UTC
+
+== ch26_security api_on
+Data Catalog API turned on for the policy tags
+
+== ch26_security build
+trips with a start zone: bytes_processed=8,773,224 bytes_billed=31,457,280 (30.0 MiB) slot_ms=8,308 elapsed_s=1.8 cache_hit=False
+payments: bytes_processed=6,893,991 bytes_billed=10,485,760 (10.0 MiB) slot_ms=2,348 elapsed_s=1.5 cache_hit=False
+the zone manager will look after the two busiest zones: ['z-24', 'z-28']
+service account for fares: created
+service account for ops: created
+service account for zone: created
+each account: Job User on the project, READER on the dataset; you: Token Creator on each account
+  fares count trips (no policies yet): OK (150858,)
+  ops   count trips (no policies yet): OK (150858,)
+  zone  count trips (no policies yet): OK (150858,)
+row access policy zone_manager: start_zone IN ('z-24', 'z-28'): bytes_billed=0 elapsed_s=0.6
+  zone  trips and zones it can see: OK (13585, 2)
+  ops   trips and zones it can see: OK (0, 0)
+  you   trips and zones it can see: OK (0, 0)
+row access policy operations_all: TRUE for ops and fares: bytes_billed=0 elapsed_s=0.6
+  zone  trips and zones it can see: OK (13585, 2)
+  ops   trips and zones it can see: OK (150858, 30)
+  you   trips and zones it can see: OK (0, 0)
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  API: policy operations_all, grantees not returned
+  API: policy zone_manager, grantees not returned
+  zone  trips in a zone it does not manage (a filter, not an error): OK (0,)
+after the first build: 10 rows in INFORMATION_SCHEMA.ROW_ACCESS_POLICIES
+  trips.operations_all created 2026-12-18 02:44:23 UTC
+  trips.operations_all created 2026-12-18 02:49:09 UTC
+  trips.operations_all created 2026-12-18 03:02:42 UTC
+  trips.operations_all created 2026-12-18 03:15:53 UTC
+  trips.operations_all created 2026-12-18 05:08:14 UTC
+  trips.zone_manager created 2026-12-18 02:44:15 UTC
+  trips.zone_manager created 2026-12-18 02:48:59 UTC
+  trips.zone_manager created 2026-12-18 03:02:34 UTC
+  trips.zone_manager created 2026-12-18 03:15:44 UTC
+  trips.zone_manager created 2026-12-18 05:08:09 UTC
+  the table trips now: created 2026-12-18 05:05:38 UTC
+
+== ch26_security rebuild
+dataset nl_scratch_ch26 deleted 05:08:25 UTC; made again with the same name
+trips with a start zone: bytes_processed=8,773,224 bytes_billed=31,457,280 (30.0 MiB) slot_ms=7,189 elapsed_s=1.6 cache_hit=False
+payments: bytes_processed=6,893,991 bytes_billed=10,485,760 (10.0 MiB) slot_ms=2,220 elapsed_s=1.1 cache_hit=False
+the zone manager will look after the two busiest zones: ['z-24', 'z-28']
+service account for fares: google.rpc.ResourceInfo
+  resourceName: projects/your-project-id/serviceAccounts/SERVICE_ACCOUNT[your-project-id]
+service account for ops: m/google.rpc.ResourceInfo
+  resourceName: projects/your-project-id/serviceAccounts/SERVICE_ACCOUNT[your-project-id]
+service account for zone: /google.rpc.ResourceInfo
+  resourceName: projects/your-project-id/serviceAccounts/SERVICE_ACCOUNT[your-project-id]
+each account: Job User on the project, READER on the dataset; you: Token Creator on each account
+  fares count trips (no policies yet): OK (150858,)
+  ops   count trips (no policies yet): OK (150858,)
+  zone  count trips (no policies yet): OK (150858,)
+row access policy zone_manager: start_zone IN ('z-24', 'z-28'): bytes_billed=0 elapsed_s=0.6
+  zone  trips and zones it can see: OK (13585, 2)
+  ops   trips and zones it can see: OK (0, 0)
+  you   trips and zones it can see: OK (0, 0)
+row access policy operations_all: TRUE for ops and fares: bytes_billed=0 elapsed_s=0.6
+  zone  trips and zones it can see: OK (13585, 2)
+  ops   trips and zones it can see: OK (150858, 30)
+  you   trips and zones it can see: OK (0, 0)
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy operations_all, filter TRUE
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  INFORMATION_SCHEMA: policy zone_manager, filter start_zone IN ('z-24', 'z-28')
+  API: policy operations_all, grantees not returned
+  API: policy zone_manager, grantees not returned
+  zone  trips in a zone it does not manage (a filter, not an error): OK (0,)
+after delete and rebuild: 12 rows in INFORMATION_SCHEMA.ROW_ACCESS_POLICIES
+  trips.operations_all created 2026-12-18 02:44:23 UTC
+  trips.operations_all created 2026-12-18 02:49:09 UTC
+  trips.operations_all created 2026-12-18 03:02:42 UTC
+  trips.operations_all created 2026-12-18 03:15:53 UTC
+  trips.operations_all created 2026-12-18 05:08:14 UTC
+  trips.operations_all created 2026-12-18 05:10:33 UTC
+  trips.zone_manager created 2026-12-18 02:44:15 UTC
+  trips.zone_manager created 2026-12-18 02:48:59 UTC
+  trips.zone_manager created 2026-12-18 03:02:34 UTC
+  trips.zone_manager created 2026-12-18 03:15:44 UTC
+  trips.zone_manager created 2026-12-18 05:08:09 UTC
+  trips.zone_manager created 2026-12-18 05:10:28 UTC
+  the table trips now: created 2026-12-18 05:08:29 UTC
+
+== ch26_security tags
+taxonomy 'nl-ch26-northlight' in eu, policy types ['FINE_GRAINED_ACCESS_CONTROL']
+  policy tag payment_detail: HTTP 200
+  policy tag rider_identity: HTTP 200
+tagged payments: {'amount_pence': 'payment_detail', 'method': 'payment_detail', 'partner_ref': 'payment_detail', 'rider_id': 'rider_identity'}
+tagged trips: {'rider_id': 'rider_identity'}
+  fares sum amount_pence: REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : payment_detail" on column your-project-id.nl_scratch_ch26.payments.amount_pence.; reason: accessDenied, location: project
+  ops   sum amount_pence: REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : payment_detail" on column your-project-id.nl_scratch_ch26.payments.amount_pence.; reason: accessDenied, location: project
+  you   sum amount_pence: REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : payment_detail" on column your-project-id.nl_scratch_ch26.payments.amount_pence.; reason: accessDenied, location: project
+  ops   SELECT * EXCEPT the tagged columns: OK ('p-200201599', 200201599, 'GBP', 'captured', datetime.datetime(2026, 12, 3, 10, 24, 57, tzinfo=datetime.timezone.utc), datetime.date(2026, 12, 3))
+  ops   COUNT(*): OK (72920,)
+granted: fares gets Fine-Grained Reader on the policy tag payment_detail (HTTP 200)
+  fares sum amount_pence by status: OK ('captured', 19329570); ('failed', 257600); ('refunded', 164280)
+  fares rider_id (another tag): REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : rider_identity" on column your-project-id.nl_scratch_ch26.payments.rider_id.; reason: accessDenied, location: projects/12
+data policy nl_ch26_rider_hash on rider_identity: SHA256 (HTTP 200)
+  granted: ops gets Masked Reader on it (HTTP 200)
+data policy nl_ch26_payment_default on payment_detail: DEFAULT_MASKING_VALUE (HTTP 200)
+  granted: ops gets Masked Reader on it (HTTP 200)
+  ops   a payment row: OK ('p-200000007', '4udPCYWozyvH9n3otWtbZfvhmLVaXWIC/Fwv/1P/mu0=', 0, '', ''); ('p-200000009', 'APmwyjpU3DlrkHrUwN2vCnLE3oewlak3W+rMYDUpr4k=', 0, '', '') (after 70 s of retries)
+  fares the same row: REFUSED Forbidden: Access Denied: BigQuery BigQuery: User has neither fine-grained reader nor masked get permission to get data protected by policy tag "nl-ch26-northlight : rider_identity" on column your-project-id.nl_scratch_ch26.payments.rider_id.; reason: accessDenied, location: projects/12
+  ops   distinct riders (hashes still count and join): OK (11953,)
+  ops   SUM(amount_pence) under DEFAULT_MASKING_VALUE: OK (0,)
+
+== ch26_security standard_setup
+create reservation: HTTP 400 {"error": {"code": 400, "message": "STANDARD Reservation can not share idle slots, please set ignore_idle_slots to true.", "status": "INVALID_ARGUMENT"}}
+
+== ch26_security cleanup
+reservation nl-ch26-standard: not there 05:12:27 UTC
+grant on the key: none to remove
+dataset nl_scratch_ch26 deleted (tables, row access policies, keysets)
+data policy nl_ch26_payment_default deleted (HTTP 200)
+data policy nl_ch26_rider_hash deleted (HTTP 200)
+taxonomy nl-ch26-northlight deleted with its policy tags (HTTP 200)
+service account for fares: deleted
+service account for ops: deleted
+service account for zone: deleted
+datasets named nl_scratch_ch26: []
+data policies in eu: []
+taxonomies in eu: []
+service accounts named nl-ch26: []
+project IAM bindings naming nl-ch26: 0
+Data Catalog API turned off again
+listing: reservations in EU []
+listing: versions of nl-ch26-kek []
+ended 2026-12-18 05:13:17 UTC

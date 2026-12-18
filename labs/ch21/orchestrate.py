@@ -81,6 +81,17 @@ def setup():
             break
         time.sleep(10)
     print(f"  Workflows Invoker on the project: {'granted' if r.returncode == 0 else r.stderr.strip()[-150:]}")
+    # Added after the recorded run: a scheduled workflow configuration also needs the Dataform service agent to hold
+    # Service Account User on the runner. With Token Creator only, every scheduled run failed "ERROR code 7: The caller
+    # does not have permission to act as service account" (labs/verify/ch21_dataform.out.txt, 2026-12-18).
+    for attempt in range(6):
+        r = elt._gcloud("iam", "service-accounts", "add-iam-policy-binding", SA, f"--project={P}",
+                        f"--member=serviceAccount:{elt.DF_AGENT}", "--role=roles/iam.serviceAccountUser", "--format=none")
+        if r.returncode == 0:
+            break
+        time.sleep(10)
+    print(f"  roles/iam.serviceAccountUser on the runner for the Dataform service agent:"
+          f" {'granted' if r.returncode == 0 else r.stderr.strip()[-150:]}")
     elt.repository()
     st, pol = rest("POST", f"{elt.DF}/{elt.REPO}:getIamPolicy", {})
     pol = pol if st == 200 else {}

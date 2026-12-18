@@ -1,0 +1,12 @@
+started 2026-12-18 04:58:53 UTC
+
+== ch20_merge merge
+  02:30:31 into nl_scratch_ch20_dataform: processed 0.7 MiB, billed 30.0 MiB
+    referenced_tables (3): ['nl_scratch_ch20_dataform.stg_docks', 'nl_scratch_ch20_dataform.trips_per_zone_hour', 'northlight.trips']
+  02:31:02 into nl_scratch_ch20_dbt: processed 0.7 MiB, billed 30.0 MiB
+    referenced_tables (3): ['nl_scratch_ch20_dbt.stg_docks', 'nl_scratch_ch20_dbt.trips_per_zone_hour', 'northlight.trips']
+  02:36:47 into nl_scratch_ch20_dataform: processed 0.7 MiB, billed 30.0 MiB
+    referenced_tables (3): ['nl_scratch_ch20_dataform.stg_docks', 'nl_scratch_ch20_dataform.trips_per_zone_hour', 'northlight.trips']
+  02:37:15 into nl_scratch_ch20_dbt: processed 0.7 MiB, billed 30.0 MiB
+    referenced_tables (3): ['nl_scratch_ch20_dbt.stg_docks', 'nl_scratch_ch20_dbt.trips_per_zone_hour', 'northlight.trips']
+ended 2026-12-18 04:58:58 UTC

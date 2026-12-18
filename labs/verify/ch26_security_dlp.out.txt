@@ -1,0 +1,7 @@
+started 2026-12-18 05:20:20 UTC
+
+== ch26_security dlp
+a wrapped key: 32 random bytes encrypted with nl-ch26-kek (HTTP 200, 113 bytes)
+DLP_DETERMINISTIC_ENCRYPT with a KMS-wrapped key: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=15 elapsed_s=0.2 cache_hit=False
+  'r-000123' -> 'Abkaw4DGwefBIpyGK/zlTl6MVlted3sFWQ==' (36 characters); with surrogate 'RID': 'RID(36):Abkaw4DGwefBIpyGK/zlTl6MVlted3sFWQ=='; decrypted 'r-000123'; same value twice: True
+ended 2026-12-18 05:20:26 UTC

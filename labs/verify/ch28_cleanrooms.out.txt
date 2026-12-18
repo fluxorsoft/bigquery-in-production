@@ -1,0 +1,49 @@
+started 2026-12-18 05:11:15 UTC
+
+== ch28_cleanrooms data
+zone_trips_2022_06 in EU: bytes_processed=50,771,500 bytes_billed=51,380,224 (49.0 MiB) slot_ms=14,975 elapsed_s=1.7 cache_hit=False
+  1,201,907 rows, 41.3 MiB
+view council_flows in EU with an aggregation threshold (50 distinct bikes): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+
+== ch28_cleanrooms rooms
+clean room nl_ch28_dcr_eu in eu, sent sharingEnvironmentConfig {"dcrExchangeConfig": {"secureDcrEnabled": false}}: HTTP 200
+  read back: sharingEnvironmentConfig {"dcrExchangeConfig": {"singleSelectedResourceSharingRestriction": true, "singleLinkedDatasetPerCleanroom": true, "secureDcrEnabled": false}}
+clean room nl_ch28_dcr_eu_default in eu, sent sharingEnvironmentConfig {"dcrExchangeConfig": {}}: HTTP 200
+  read back: sharingEnvironmentConfig {"dcrExchangeConfig": {"singleSelectedResourceSharingRestriction": true, "singleLinkedDatasetPerCleanroom": true, "secureDcrEnabled": true}}
+
+== ch28_cleanrooms listing
+listing council_flows (the view, restricted export): HTTP 200
+  read back: allowOnlyMetadataSharing=False, state=ACTIVE
+
+== ch28_cleanrooms template
+query template flows_from_zone: HTTP 200 state DRAFTED
+  submit: HTTP 200 state PENDING
+  1. the routine created from the template with a query (CREATE TABLE FUNCTION): OK
+     the routine authorised on its own dataset (the page: you must authorize the TVF)
+  2. the routine listed in the clean room: HTTP 200
+  3. approve: HTTP 200 state APPROVED
+  read back: state APPROVED
+
+== ch28_cleanrooms subscribe
+the council subscribes to nl_ch28_dcr_eu: HTTP 200
+  linked dataset nl_scratch_ch28_council_eu after 6 s: tables ['council_flows'], routines ['flows_from_zone']
+
+== ch28_cleanrooms queries
+  council, zone to zone flows: OK 776 groups; first {'start_zone': 'z-29', 'end_zone': 'z-29', 'trips': 21300}
+  council, a plain GROUP BY: REFUSED BadRequest: You must use SELECT WITH AGGREGATION_THRESHOLD or GROUP BY privacy unit column because a privacy policy has been set by a data owner.; reason: invalidQuery, location: query, message: You must use SELECT WITH AGGREGATION_THRESHOLD or GROUP BY privac
+  council, the template's function: OK 228 groups; first {'end_zone': 'z-24', 'start_hour': 18, 'trips': 684}
+
+== ch28_cleanrooms cleanup
+subscription nl_ch28_council_eu_sub deleted (HTTP 200)
+query template flows_from_zone deleted (HTTP 400)
+listing council_flows deleted (HTTP 200)
+listing flows_from_zone deleted (HTTP 200)
+clean room nl_ch28_dcr_eu: delete HTTP 200
+clean room nl_ch28_dcr_eu_default: delete HTTP 200
+dataset nl_scratch_ch28_council_eu deleted
+dataset nl_scratch_ch28_dcr_eu deleted
+dataset nl_scratch_ch28_build deleted
+listing: datasets named nl_scratch_ch28*: []
+listing: exchanges and clean rooms in eu: []
+listing: subscriptions in eu: []
+ended 2026-12-18 05:12:22 UTC

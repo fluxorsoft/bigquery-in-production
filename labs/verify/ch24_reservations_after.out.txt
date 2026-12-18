@@ -1,0 +1,8 @@
+started 2026-12-18 05:37:09 UTC
+
+== ch24_reservations after
+  nl-ch24-shared-a...: state DONE, ran 7.1 min, slot time 1.269 slot-hours (average 10.8 slots), reservation nl-ch24-shared, Continuous queries should run in continuous reservations.
+  nl-ch24-shared-b...: state DONE, ran 6.9 min, slot time 1.247 slot-hours (average 10.9 slots), reservation nl-ch24-shared, Continuous queries should run in continuous reservations.
+reservation timeline: 8 minutes; autoscaled slot values seen [50]; above 0 in 8 minutes (05:02 to 05:09 UTC)
+  slot-minutes 400 = 6.67 slot-hours = USD 0.440 at USD 0.066 a slot-hour
+ended 2026-12-18 05:37:15 UTC

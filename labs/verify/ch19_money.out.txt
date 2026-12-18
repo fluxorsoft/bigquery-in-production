@@ -1,0 +1,29 @@
+started 2026-12-18 04:55:29 UTC
+
+== ch19_money month
+  every row (as the lab's step 1)     2,661 jobs, billed 244.08 GiB,  29.87 slot-hours
+  without script parents              2,435 jobs, billed 240.83 GiB,  28.82 slot-hours
+  script parents only                   226 jobs, billed   3.24 GiB,   1.05 slot-hours
+
+== ch19_money metric
+read at 2026-12-18 04:55 UTC; hours from 2026-12-17 18:00 UTC
+metric query/scanned_bytes_billed, summed by the hour: 3 points
+  hour ending (UTC)       metric   JOBS (EU)   jobs
+  2026-12-17 18:55      17.0 MiB           -      0
+  2026-12-17 19:00      no point    17.0 MiB      1
+  2026-12-17 20:00      no point     0.0 MiB      1
+  2026-12-17 21:55      9.13 GiB           -      0
+  2026-12-17 22:00      no point   17.92 GiB     44
+  2026-12-17 22:55      7.84 GiB           -      0
+  2026-12-17 23:00      no point   18.33 GiB     42
+  2026-12-18 00:00      no point   88.17 GiB    288
+  2026-12-18 01:00      no point   13.59 GiB    253
+  2026-12-18 02:00      no point   25.32 GiB     84
+  2026-12-18 03:00      no point   73.65 GiB  1,322
+  2026-12-18 04:00      no point    5.95 GiB    434
+  2026-12-18 05:00      no point    3.86 GiB     71
+
+== ch19_money statement
+a known query on northlight.trips: bytes_processed=1,206,864 bytes_billed=10,485,760 (10.0 MiB) slot_ms=115 elapsed_s=0.1 cache_hit=False
+  +1 s after the job ended: query/statement_scanned_bytes_billed points [('04:53', '60.0 MiB'), ('04:54', '47.0 MiB')]
+ended 2026-12-18 04:55:48 UTC

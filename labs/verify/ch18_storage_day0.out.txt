@@ -1,0 +1,31 @@
+started 2026-12-18 04:46:00 UTC
+
+== keys
+tables.get northlight.trips: HTTP 200
+top-level keys: clustering, creationTime, description, etag, id, kind, labels, lastModifiedTime, location, numActiveLogicalBytes, numActivePhysicalBytes, numBytes, numCurrentPhysicalBytes, numLongTermBytes, numLongTermLogicalBytes, numLongTermPhysicalBytes, numPartitions, numRows, numTimeTravelPhysicalBytes, numTotalLogicalBytes, numTotalPhysicalBytes, partitionDefinition, schema, selfLink, tableReference, timePartitioning, type
+num* fields:
+  numActiveLogicalBytes = 23617713
+  numActivePhysicalBytes = 8842545
+  numBytes = 23617713
+  numCurrentPhysicalBytes = 4420879
+  numLongTermBytes = 0
+  numLongTermLogicalBytes = 0
+  numLongTermPhysicalBytes = 0
+  numPartitions = 14
+  numRows = 150858
+  numTimeTravelPhysicalBytes = 4421666
+  numTotalLogicalBytes = 23617713
+  numTotalPhysicalBytes = 8842545
+any key with 'fail' in its name: none
+
+== grant
+granted roles/bigquery.metadataViewer on the project to the signed-in owner
+granted at 2026-12-18 04:46:12 UTC
+
+== read
+project options about storage: [('enable_info_schema_storage', 'true')]
+TABLE_STORAGE as the owner: bytes_processed=27,965 bytes_billed=10,485,760 (10.0 MiB) slot_ms=1,851 elapsed_s=0.4 cache_hit=False
+1 Northlight tables in TABLE_STORAGE
+  table                                       logical   physical time travel  fail-safe
+  northlight.vans                             0.0 MiB    0.0 MiB     0.0 MiB    0.0 MiB
+ended 04:46:18 UTC

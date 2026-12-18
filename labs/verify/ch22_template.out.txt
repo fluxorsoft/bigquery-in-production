@@ -1,0 +1,58 @@
+started 2026-12-18 05:23:26 UTC
+
+== ch22_template apis_on
+APIs on: dataflow.googleapis.com (enabled by this lab: none; disabled at the end)
+
+== ch22_template setup
+dataset nl_ch22_stream (EU): tables dock_status_zoned and zone_minute
+zone lookup for the pipeline: 797 docks in 30 zones
+topic nl-ch22-dock-status and pull subscription nl-ch22-dock-status-df (retention 1 hour) at 05:23:47 UTC
+bucket gs://<project>-nl-ch22-dataflow in europe-west4 for staging and temp files (soft delete off)
+
+== ch22_template network
+network nl-ch22-net, subnet nl-ch22-subnet 10.22.0.0/24 with Private Google Access, firewall nl-ch22-allow-internal (tcp 12345-12346 between workers only); workers get no public IP
+
+== ch22_template service_account
+service account nl-ch22-dataflow created
+  project: roles/dataflow.worker (the only project-level role)
+  dataset nl_ch22_stream: WRITER (BigQuery Data Editor) on this dataset only
+  subscription nl-ch22-dock-status-df: pubsub.subscriber and pubsub.viewer
+  scratch bucket: storage.objectAdmin
+
+== ch22_template template
+table nl_ch22_stream.template_out: the template needs the output table to exist
+template PubSub_to_BigQuery_Flex launched at 05:24:45 UTC (job nl-ch22-template-1797571406)
+  +1 s: job JOB_STATE_QUEUED
+  +126 s: job JOB_STATE_PENDING
+  +136 s: job JOB_STATE_RUNNING
+published 60 JSON dock readings at 05:27:01 UTC
+rows in template_out 125 s after publishing: 60
+  {'dock_id': 1000, 'ts': datetime.datetime(2026, 12, 18, 5, 27, 1, tzinfo=datetime.timezone.utc), 'bikes_available': 0, 'ebikes_available': 0, 'empty_docks': 20, 'status': 'in_service'}
+  {'dock_id': 1001, 'ts': datetime.datetime(2026, 12, 18, 5, 27, 1, tzinfo=datetime.timezone.utc), 'bikes_available': 1, 'ebikes_available': 1, 'empty_docks': 19, 'status': 'in_service'}
+cancel requested at 05:29:07 UTC: HTTP 200; the job lived 4 minutes
+  job now JOB_STATE_CANCELLED
+  job metrics: TotalVcpuTime 258 s, TotalMemoryUsage 1059051 MB-s, TotalPdUsage 3878 GB-s
+
+== ch22_template cleanup
+subscription deleted
+topic deleted
+bucket gs://<project>-nl-ch22-dataflow deleted (5 objects)
+project grant for nl-ch22-dataflow removed: HTTP 200
+service account nl-ch22-dataflow deleted
+firewall deleted
+subnet deleted
+network deleted
+dataset nl_ch22_stream deleted
+active Dataflow jobs in europe-west4: []
+dataflow API: ENABLED
+topics named nl-ch22*: []
+subscriptions named nl-ch22*: []
+bucket nl-ch22-dataflow: none
+networks named nl-ch22*: []
+firewalls named nl-ch22*: []
+subnets named nl-ch22*: []
+VM instances named nl-ch22*: []
+service accounts named nl-ch22*: []
+project IAM members containing nl-ch22: []
+datasets named nl_ch22*: []
+ended 2026-12-18 05:31:48 UTC

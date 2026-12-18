@@ -1,0 +1,25 @@
+started 2026-12-18 05:16:18 UTC
+
+== ch18_storage models
+dataset northlight: storage_billing_model PHYSICAL, default time travel 168 hours
+dataset northlight_landing: storage_billing_model PHYSICAL, default time travel 168 hours
+table (tables.get; fail-safe from TABLE_STORAGE) logical  physical  ratio  time travel  fail-safe
+  northlight.stations                           0.1 MiB     0.0 MiB    2.7     0.0 MiB        n/a
+  northlight.trips                             22.5 MiB     8.4 MiB    2.7     4.2 MiB        n/a
+  northlight.trips_history                     9.57 GiB    1.07 GiB    9.0     0.0 MiB        n/a
+  northlight.vans                               0.0 MiB     0.0 MiB    0.1     0.0 MiB    0.0 MiB
+  northlight.vehicles                           0.2 MiB     0.0 MiB    3.9     0.0 MiB        n/a
+  northlight.zones                              0.0 MiB     0.0 MiB    0.6     0.0 MiB        n/a
+  northlight_landing.dock_status                0.5 MiB     0.0 MiB   25.9     0.0 MiB        n/a
+  northlight_landing.feedback                   0.2 MiB     0.2 MiB    1.1     0.1 MiB        n/a
+  northlight_landing.memberships_snapshot       5.5 MiB     0.6 MiB    8.9     0.0 MiB        n/a
+  northlight_landing.payments_raw               6.6 MiB     1.8 MiB    3.6     0.3 MiB        n/a
+  northlight_landing.rebalancing_jobs           0.1 MiB     0.1 MiB    0.8     0.1 MiB        n/a
+  northlight_landing.vehicle_positions          0.0 MiB     0.0 MiB    2.1     0.0 MiB        n/a
+  northlight_landing.weather                    0.0 MiB     0.1 MiB    0.2     0.0 MiB        n/a
+total logical 9.60 GiB (long-term 0.00); total physical 1.08 GiB (long-term 0.00); compression 8.9 to 1
+a month under LOGICAL billing:  USD 0.192 before the free 10 GiB, USD 0.000 after it (96% of the free 10 GiB used)
+a month under PHYSICAL billing: USD 0.048 before the free 10 GiB, USD 0.000 after it (11% of the free 10 GiB used)
+trips_history: created 2026-12-17 22:56 UTC, last modified 2026-12-18 00:37 UTC; its partitions turn long-term 90 days after each was last changed, so not before 2027-03-18
+  at that point its physical price drops from USD 0.0469 to USD 0.0235 a month (before the free tier)
+ended 2026-12-18 05:16:29 UTC

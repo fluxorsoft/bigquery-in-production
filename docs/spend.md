@@ -261,7 +261,7 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
 |---|---|---|---|---|
 | Dataset `nl_scratch_ch33` (the broken nightly run, the dropped table) | small | 02:48 | 02:49 | 0 |
-| Queries (19 jobs, 2 failed on purpose) | 300 MiB billed | 02:48 | | 0 (USD 0.0018 at list price) |
+| Queries (19 jobs, 2 failed on purpose) | 100.0 MiB billed (as `run.out.txt` step 9 prints) | 02:48 | | 0 (USD 0.0006 at list price) |
 
 ### Chapter 26: row and column security
 
@@ -319,3 +319,28 @@ Run on 2026-12-18 from 04:45 UTC, alongside the live checks of chapters 17 to 33
 | ch16 | BI Engine in `EU`, 1 GiB, preferred tables only | 5.2 minutes | 05:07:47 | about 05:13 (set to 0) | 0.0043 |
 | All | Queries labelled ch06 to ch16 (and a few unlabelled helper queries) | about 9.8 GiB billed (inside the free 1 TiB) | | | 0 (0.06 if the free tier were used up) |
 | All | **Total for this run** | | | | **about USD 0.04** (0.017 of it still accruing until the ch10 check ends) |
+
+# Spend ledger: live checks after proofreading, chapters 17 to 33 (2026-12-18)
+
+Run on 2026-12-18 from 04:45 UTC, alongside the live checks of chapters 1 to 16. Cap for this run: **USD 3**. Scripts
+`labs/verify/<chapter>_<topic>.py`, run with `bash labs/verify/run.sh <module> <step> ...`, each with its `.out.txt`.
+
+| Lab | Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|---|
+| ch18 | `roles/bigquery.metadataViewer` on the project for the signed-in owner | free | 04:46:12, again 04:53:21 | 04:46:34; **kept until the day-1 re-run on or after 2026-12-19 04:53 UTC** | 0 |
+| ch21 | Service account `nl-ch21-runner` and grants, Dataform repositories `nl-ch21-repo` and `nl-ch21-remote` (europe-west4), release and workflow configurations (a 3-minute cron), secret `nl-ch21-git-token` (a placeholder), datasets `nl_scratch_ch21_dataform*` | 4 scheduled runs, 1 invocation | 05:14 | 05:28 | 0 |
+| ch22 | Pub/Sub to BigQuery flex template job, 1 x e2-standard-2, private subnet; network, subnet, firewall, service account, bucket, topic, subscription, dataset `nl_ch22_stream` | TotalVcpuTime 258 s, 1,059,051 MB-s memory, 3,878 GB-s disk; 4 minutes | 05:23 | 05:31 | about 0.01 |
+| ch24 | Reservation `nl-ch24-shared` (Enterprise, baseline 0, max 50) with a CONTINUOUS assignment for the project; two continuous queries; dataset `nl_scratch_ch24` | 400 slot-minutes (RESERVATIONS_TIMELINE) | 05:00:32 | 05:09:03 | 0.44 |
+| ch24 | Two refused reservation creates (max 20, baseline 20) | | 05:00 | refused | 0 |
+| ch25 | Datasets `nl_scratch_ch25_*`, service accounts `nl-ch25-fares/ops/council` and Job User grants | | 05:05 | 05:08 (a leftover jobUser binding of a deleted account removed by hand; cleanup now retries) | 0 |
+| ch26 | Reservation `nl-ch26-standard` (Standard, baseline 0, max 50), QUERY assignments for two service accounts only, then a second one named on the owner's jobs only | 150 slot-minutes (RESERVATIONS_TIMELINE) | 05:18:17, 05:27:46 | 05:24:18, 05:33:06 | 0.11 (2.5 slot-hours at USD 0.044) |
+| ch26 | Cloud KMS key ring `nl-ch26-ring` and key `nl-ch26-kek` (europe), one software key version, a few dozen operations | | 05:18 | version 1 DESTROY_SCHEDULED, destroyed 2026-12-19 05:24 UTC; ring and key cannot be deleted (no charge without versions) | under 0.01 |
+| ch26 | Datasets `nl_scratch_ch26`, taxonomy, data policies, service accounts (two runs); Data Catalog API on and off | | 05:05 (first) | 05:33 | 0 |
+| ch28 | Datasets `nl_scratch_ch28_*`, clean rooms `nl_ch28_dcr_eu` and the default one (eu), listings, a query template, a subscription | | 05:11 (recorded run) | 05:12 | 0 |
+| All | Queries labelled `verify-ch18` to `verify-ch28` | 1,126 MiB billed (inside the free 1 TiB) | | | 0 (0.007 if the free tier were used up) |
+| All | **Total for this run** | | | | **about USD 0.57** |
+
+Measured, not estimated, from the billing export for the earlier lab runs (see `labs/verify/billing_reads.out.txt`):
+automatic lineage for **every** BigQuery job in the project while the Data Lineage API is on was 1.07 DCU-hours, GBP
+0.094, between 2026-12-17 22:00 and 2026-12-18 01:00 UTC, spread over six EU regions. No earlier ledger has a line for
+it.

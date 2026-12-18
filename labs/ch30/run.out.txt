@@ -1,0 +1,54 @@
+started 2026-12-18 02:36:33 UTC
+
+== 1. the series: trips per zone per hour, eight weeks and two held-out days
+hourly trips per zone, 2022-05-02 to 2022-06-28 (every hour, zeros filled): bytes_processed=37,580,260 bytes_billed=37,748,736 (36.0 MiB) slot_ms=15,936 elapsed_s=1.1 cache_hit=False
+  30 zones, 41,760 points (40,320 for training), 2022-05-02 00:00 to 2022-06-28 23:00, 2,283,319 trips
+  table size 0.9 MiB
+
+== 2. ARIMA_PLUS: train one model per zone, forecast 48 hours, evaluate
+CREATE MODEL arima_zone_hourly (ARIMA_PLUS, 30 series): bytes_processed=11,024,640 bytes_billed=11,534,336 (11.0 MiB) slot_ms=43,831 elapsed_s=6.6 cache_hit=False
+  trained in 8 s of wall time; statement CREATE_MODEL
+  mlStatistics: modelType ARIMA_PLUS, trainingType SINGLE_TRAINING, iterations 1
+ML.ARIMA_EVALUATE: the model chosen for each zone (first three): bytes_processed=272,988 bytes_billed=10,485,760 (10.0 MiB) slot_ms=9 elapsed_s=0.1 cache_hit=False
+  z-00: ARIMA(1,1,1) drift False, AIC 9509.0, seasonal ['DAILY'], holiday effect False
+  z-01: ARIMA(1,1,1) drift False, AIC 10477.0, seasonal ['DAILY'], holiday effect False
+  z-02: ARIMA(1,1,1) drift False, AIC 10360.0, seasonal ['DAILY'], holiday effect False
+ML.FORECAST, 48 hours, 90% interval: bytes_processed=1,589,040 bytes_billed=10,485,760 (10.0 MiB) slot_ms=1,836 elapsed_s=0.7 cache_hit=False
+  1,440 forecast rows
+ML.EVALUATE against the 48 real hours: bytes_processed=2,210,544 bytes_billed=20,971,520 (20.0 MiB) slot_ms=40 elapsed_s=0.2 cache_hit=False
+  zone_id z-00, mean_absolute_error 14.25, mean_squared_error 349.54, root_mean_squared_error 18.70, mean_absolute_percentage_error 115.96, symmetric_mean_absolute_percentage_error 71.98, mean_absolute_scaled_error 1.17
+
+== 3. AI.FORECAST with TimesFM: the same 48 hours, nothing to train
+AI.FORECAST (TimesFM), 48 hours, 90% interval: bytes_processed=918,720 bytes_billed=10,485,760 (10.0 MiB) slot_ms=20,425 elapsed_s=7.7 cache_hit=False
+  1,440 forecast rows in 9 s of wall time; no model to train or store
+  statement CREATE_TABLE_AS_SELECT, billingTier 1, totalBytesProcessedAccuracy None
+
+== 4. both against what really happened, and the 8 am answer
+both forecasts against what happened (48 hours, 30 zones): bytes_processed=1,028,160 bytes_billed=31,457,280 (30.0 MiB) slot_ms=32 elapsed_s=0.1 cache_hit=False
+  ARIMA_PLUS   MAE 21.87 trips an hour, RMSE 32.98, inside the 90% interval 75%, total forecast 85,822 against 78,862 real trips
+  TimesFM      MAE 10.41 trips an hour, RMSE 17.09, inside the 90% interval 91%, total forecast 82,285 against 78,862 real trips
+8 am on Monday 27 June 2022: the five busiest zones: bytes_processed=982,080 bytes_billed=31,457,280 (30.0 MiB) slot_ms=23 elapsed_s=0.1 cache_hit=False
+  z-16: real 206  ARIMA_PLUS   90.4  TimesFM  137.7
+  z-24: real 173  ARIMA_PLUS   87.3  TimesFM  179.6
+  z-20: real 167  ARIMA_PLUS   78.6  TimesFM  159.4
+  z-17: real 166  ARIMA_PLUS   43.3  TimesFM  106.6
+  z-10: real 163  ARIMA_PLUS   87.5  TimesFM  153.0
+
+== 5. anomalies
+ML.DETECT_ANOMALIES on the training data (probability 0.99): bytes_processed=1,551,360 bytes_billed=10,485,760 (10.0 MiB) slot_ms=19 elapsed_s=0.2 cache_hit=False
+  1,320 of 40,320 zone-hours flagged
+AI.DETECT_ANOMALIES (TimesFM): the 48 real hours against the eight weeks before: bytes_processed=918,720 bytes_billed=10,485,760 (10.0 MiB) slot_ms=65,447 elapsed_s=19.4 cache_hit=False
+  81 of 1,440 zone-hours flagged; columns ['zone_id', 'time_series_timestamp', 'time_series_data', 'is_anomaly', 'lower_bound', 'upper_bound', 'anomaly_probability', 'ai_detect_anomalies_status']
+    zone_id z-00, time_series_timestamp 2022-06-27 01:00:00+00:00, time_series_data 0.0, is_anomaly True, lower_bound 0.2, upper_bound 4.6, anomaly_probability 1.0, ai_detect_anomalies_status None
+    zone_id z-00, time_series_timestamp 2022-06-27 15:00:00+00:00, time_series_data 10.0, is_anomaly True, lower_bound 15.2, upper_bound 54.2, anomaly_probability 1.0, ai_detect_anomalies_status None
+    zone_id z-00, time_series_timestamp 2022-06-27 16:00:00+00:00, time_series_data 18.0, is_anomaly True, lower_bound 20.3, upper_bound 68.6, anomaly_probability 1.0, ai_detect_anomalies_status None
+
+== 6. what this lab ran and billed
+  CREATE_MODEL              1 jobs, processed 10.5 MiB, billed 11.0 MiB, slot time 44 s
+  CREATE_TABLE_AS_SELECT    3 jobs, processed 38.2 MiB, billed 56.0 MiB, slot time 38 s
+  SELECT                    9 jobs, processed 7.5 MiB, billed 120.0 MiB, slot time 66 s
+
+== 7. clean up: the scratch dataset (and the listing that proves it)
+dataset nl_scratch_ch30 deleted (series, model, forecasts)
+datasets named nl_scratch_ch30: []
+ended 02:37:47 UTC

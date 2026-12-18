@@ -1340,6 +1340,43 @@ Measured:
 - Lab total: 458 MiB billed in `EU`, 0 in europe-west4 (free tier). Replica storage for about 5 minutes and the
   replication of about 20 MiB physical: estimate below USD 0.001.
 
+## Chapter 30: BigQuery ML in one chapter
+
+What ran (`labs/ch30/run.sh`, recorded 2026-12-18 02:36:33 to 02:37:47 UTC): trips per zone per hour from the real
+history, every hour present (zeros filled), 30 zones, Monday 2022-05-02 to Tuesday 2022-06-28 (41,760 points, 0.9
+MiB); training on the 8 weeks to Sunday 26 June (40,320 points), held out Monday 27 and Tuesday 28 June 2022 (48
+hours). An `ARIMA_PLUS` model (`time_series_id_col = 'zone_id'`, `data_frequency = 'HOURLY'`, `holiday_region = 'GB'`,
+horizon 48), `ML.ARIMA_EVALUATE`, `ML.FORECAST`, `ML.EVALUATE`; `AI.FORECAST` (TimesFM) on the same history; both
+scored against the real 48 hours; `ML.DETECT_ANOMALIES` and `AI.DETECT_ANOMALIES`. Scratch dataset `nl_scratch_ch30`.
+
+**A trap in the real data, found by the trial run (02:33):** the first window (8 weeks to Sunday 2023-01-08) gave 30
+zones of zeros: every model "forecast" 0 with MAE 0.00. From mid-September 2022 the history uses **new station ids**
+that `cycle_stations` does not have (station 959 "Milroy Walk, South Bank", for example). Trips whose
+`start_station_id` is in `northlight.stations`, by month: 2022-08 1,214,750 of 1,249,038; 2022-09 298,765 of 609,978;
+2022-10 to 2023-01: **0**. `start_station_logical_terminal` is NULL in those rows and no `terminal_name` matches
+either. Any chapter that joins the history to stations or zones must stay before September 2022 (chapter 28 uses
+June 2022, this chapter May and June 2022). Worth a "What can go wrong" in chapters 5 and 12 too.
+
+Measured (recorded run):
+- Series: 2,283,319 trips, 36 MiB billed. **`CREATE MODEL` (30 series): 11.0 MiB billed, 6.6 s** (8 s wall).
+  `ML.ARIMA_EVALUATE`: every zone shown got ARIMA(1,1,1), no drift, seasonality `DAILY` only (no weekly period from 8
+  weeks of hours), no holiday effect; AIC about 9,500 to 10,500.
+- `ML.FORECAST` 1,440 rows (10 MiB billed). `ML.EVALUATE` against the 48 real hours, first zone (z-00): MAE 14.25, RMSE
+  18.70, MAPE 115.96, sMAPE 71.98, MASE 1.17.
+- **`AI.FORECAST`: 1,440 rows in 9 s, 10 MiB billed, 20,425 slot-ms; no model to train or store.**
+- **Scored on all 30 zones and 48 hours (78,862 real trips): ARIMA_PLUS MAE 21.87 trips an hour, RMSE 32.98, 75% of
+  real values inside its 90% interval, total forecast 85,822; TimesFM MAE 10.41, RMSE 17.09, 91% inside, total
+  82,285.** TimesFM halved the error here.
+- 8 am on Monday 27 June 2022, the five busiest zones (real, ARIMA_PLUS, TimesFM): z-16 206, 90.4, 137.7; z-24 173,
+  87.3, 179.6; z-20 167, 78.6, 159.4; z-17 166, 43.3, 106.6; z-10 163, 87.5, 153.0. ARIMA_PLUS under-forecast every
+  morning peak by about half.
+- `ML.DETECT_ANOMALIES` (probability 0.99) flagged 1,320 of 40,320 training zone-hours; `AI.DETECT_ANOMALIES`
+  (threshold 0.95) flagged 81 of the 1,440 held-out zone-hours. Its output columns: `zone_id, time_series_timestamp,
+  time_series_data, is_anomaly, lower_bound, upper_bound, anomaly_probability, ai_detect_anomalies_status`.
+- Lab total: 187 MiB billed (CREATE_MODEL 11 MiB, the rest queries; most are the 10 MiB minimum). BigQuery ML pricing
+  for CREATE MODEL and AI.FORECAST on demand was not looked up here: the jobs show only bytes billed (the outline's
+  "ML pricing UNCONFIRMED" stays open); the billing export will show any separate SKU.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

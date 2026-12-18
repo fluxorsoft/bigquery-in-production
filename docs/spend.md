@@ -243,3 +243,10 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Dataset `nl_scratch_ch29_rep` replicated to europe-west4 and promoted | 149 MiB, a few minutes | 02:28 | 02:35 | under 0.001 |
 | Dataset `nl_scratch_ch29_dropped` (undropped, so not deletable for 7 days; emptied, 1-hour table expiry) | 0 bytes | 02:32 | **stays until 2026-12-25 02:32 UTC**, then delete | 0 |
 | Queries | 458 MiB billed | 02:28 | | 0 (USD 0.0027 at list price) |
+
+### Chapter 30: BigQuery ML
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Dataset `nl_scratch_ch30` (series, ARIMA_PLUS model, forecasts) | small | 02:36 | 02:37 | 0 |
+| Queries, one CREATE MODEL (11 MiB) and AI.FORECAST / AI.DETECT_ANOMALIES | 187 MiB billed | 02:36 | | 0 (free tier; any separate BigQuery ML SKU to be read from the billing export) |

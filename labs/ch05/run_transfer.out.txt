@@ -1,0 +1,75 @@
+
+== 1. a scratch dataset and a service account for the transfer, with the least it needs
+scratch dataset nl_scratch_ch05 (EU) with an empty table weather_dts
+service account nl-ch05-dts created
+  project grant, try 1: HTTP 400 {"error": {"code": 400, "message": "Service account SERVICE_ACCOUNT[your-project-id] does not exist.", "status": "INVALID_ARGUMENT"}}
+  roles/bigquery.jobUser on the project (to run its load jobs)
+  WRITER on dataset nl_scratch_ch05 only
+  roles/storage.objectViewer on gs://your-project-id-northlight-raw (read only)
+
+== 2. a Cloud Storage transfer config that runs as the service account; five manual runs
+transfer config created as nl-ch05-dts: data source google_cloud_storage, auto scheduling off, location europe, data_path_template gs://your-project-id-northlight-raw/northlight/weather/*.csv
+  owner info shows the account it runs as: SERVICE_ACCOUNT[your-project-id]
+  (the files sit one folder deeper, in weather/dt=YYYY-MM-DD/weather.csv)
+manual run 1 requested at 02:15:17 UTC
+  run 1: SUCCEEDED after 77 s (run state as the API reports it)
+  log INFO: Summary: succeeded 0 jobs, failed 0 jobs.
+  log INFO: No files found matching: "gs://your-project-id-northlight-raw/northlight/weather/*.csv"
+  log INFO: Transfer load date: 20261218
+  log INFO: Dispatched run to data source with id 23854705862461441
+  weather_dts now holds 0 rows
+change the path of the existing config: REFUSED InvalidArgument: Immutable parameter data_path_template with value go/debugonly    
+  so each path below is a new config (the old one deleted)
+transfer config created as nl-ch05-dts: data source google_cloud_storage, auto scheduling off, location europe, data_path_template gs://your-project-id-northlight-raw/northlight/weather/*
+manual run 2 requested at 02:16:37 UTC
+  run 2: SUCCEEDED after 77 s (run state as the API reports it)
+  log INFO: Summary: succeeded 0 jobs, failed 0 jobs.
+  log INFO: No files found matching: "gs://your-project-id-northlight-raw/northlight/weather/*"
+  log INFO: Transfer load date: 20261218
+  log INFO: Dispatched run to data source with id 23854727798327319
+  weather_dts now holds 0 rows
+transfer config created as nl-ch05-dts: data source google_cloud_storage, auto scheduling off, location europe, data_path_template gs://your-project-id-northlight-raw/northlight/weather/dt=*/weather.csv
+manual run 3 requested at 02:17:55 UTC
+  run 3: SUCCEEDED after 79 s (run state as the API reports it)
+  log INFO: Summary: succeeded 1 jobs, failed 0 jobs.
+  log INFO: Job bqts_6b25d092-0000-2f6d-b947-089e082fb174 (table weather_dts) completed successfully. Number of records: 336, with errors: 0.
+  log INFO: Job bqts_6b25d092-0000-2f6d-b947-089e082fb174 (table weather_dts) started.
+  log INFO: Loading 14 file(s) matching "gs://your-project-id-northlight-raw/northlight/weather/dt=*/weather.csv" into weather_dts.
+  log INFO: Transfer load date: 20261218
+  log INFO: Dispatched run to data source with id 23855025633816994
+  weather_dts now holds 336 rows
+the same config again, nothing new in the bucket:
+manual run 4 requested at 02:19:14 UTC
+  run 4: SUCCEEDED after 76 s (run state as the API reports it)
+  log INFO: Summary: succeeded 0 jobs, failed 0 jobs.
+  log INFO: No files found matching: "gs://your-project-id-northlight-raw/northlight/weather/dt=*/weather.csv"
+  log INFO: Transfer load date: 20261218
+  log INFO: Dispatched run to data source with id 23854459644337410
+  weather_dts now holds 336 rows
+the nightly pattern: a runtime parameter in the path picks one night's file by the run's date
+transfer config created as nl-ch05-dts: data source google_cloud_storage, auto scheduling off, location europe, data_path_template gs://your-project-id-northlight-raw/northlight/weather/dt={run_time|"%Y-%m-%d"}/weather.csv
+manual run 5 requested at 02:20:32 UTC with run time 2026-12-14 06:00 UTC
+  run 5: SUCCEEDED after 77 s (run state as the API reports it)
+  log INFO: Summary: succeeded 1 jobs, failed 0 jobs.
+  log INFO: Job bqts_6b25d89c-0000-2f6d-b947-089e082fb174 (table weather_dts) completed successfully. Number of records: 24, with errors: 0.
+  log INFO: Job bqts_6b25d89c-0000-2f6d-b947-089e082fb174 (table weather_dts) started.
+  log INFO: Loading 1 file(s) matching "gs://your-project-id-northlight-raw/northlight/weather/dt=2026-12-14/weather.csv" into weather_dts.
+  log INFO: Transfer load date: 20261214
+  log INFO: Dispatched run to data source with id 23854403854386906
+  weather_dts now holds 360 rows
+
+== 3. what the transfer loaded
+check: bytes_processed=2,880 bytes_billed=10,485,760 (10.0 MiB) slot_ms=38 elapsed_s=0.2 cache_hit=False
+transfer loaded 360 rows, 336 distinct hours, 2026-12-01 00:00:00+00:00 to 2026-12-14 23:00:00+00:00; the load job of chapter 5 put 336 rows in northlight_landing.weather
+
+== 4. tear down, then list what is left
+transfer config nl-ch05-weather deleted
+scratch dataset nl_scratch_ch05 deleted
+bucket grant removed
+project grant removed: HTTP 200
+service account nl-ch05-dts deleted
+transfer configs in eu named nl-ch05*: []
+datasets named nl_scratch_ch05*: []
+service accounts named nl-ch05*: []
+project IAM members containing nl-ch05: []
+raw bucket IAM members containing nl-ch05: []

@@ -171,10 +171,47 @@ Surprises and exact errors:
   credential. The field 'version_info' or 'service_account_name' must be specified.` The Cloud Storage data source
   reports authorization `FIRST_PARTY_OAUTH` and a minimum schedule interval of 15 minutes; 37 data sources are
   offered in `eu`. A transfer therefore needs either the console (which runs the OAuth consent) or a service account
-  with its own grants. **Not run here:** creating the service account and a project-level `bigquery.jobUser` grant
-  was blocked by this session's safety rules, so the transfer run itself is an open question.
+  with its own grants. Run with a service account on 2026-12-18: see "Chapter 5, the Data Transfer Service run"
+  below.
 - ORC files written on Windows need a time zone database (`tzdata` in requirements.txt): pyarrow's ORC writer
   otherwise stops with "Time zone file /usr/share/zoneinfo/GMT does not exist".
+
+## Chapter 5, the Data Transfer Service run (2026-12-18)
+
+What ran (`labs/ch05/run_transfer.sh`, recorded 2026-12-18 02:14 to 02:22 UTC): a service account `nl-ch05-dts`
+with BigQuery Job User on the project, `WRITER` on the scratch dataset `nl_scratch_ch05` only and Object Viewer on
+the raw bucket; Cloud Storage transfer configs (CSV, `APPEND`, auto scheduling off) made from Python with
+`service_account_name`, each started by hand (`start_manual_transfer_runs`); then everything deleted and listed.
+
+Measured:
+- With the service account the config is accepted at once: no OAuth consent, no extra grant for the transfer
+  service agent (same project). The three grants above were enough for the load to run.
+- A config made under `projects/.../locations/eu` comes back named `.../locations/europe/transferConfigs/...`.
+- **Every manual run took 76 to 79 s** from the request to `SUCCEEDED`, also when there was nothing to load.
+- Paths, on the weather files that sit in `northlight/weather/dt=YYYY-MM-DD/weather.csv`:
+  - `.../weather/*.csv`: `SUCCEEDED`, log "No files found matching", 0 rows. **A run that finds no files still
+    succeeds**: only the log says so.
+  - `.../weather/*`: also "No files found matching", 0 rows (the wildcard did not reach into the `dt=` folders).
+  - `.../weather/dt=*/weather.csv`: "Loading 14 file(s)", one load job, "Number of records: 336, with errors: 0".
+  - The same config run again straight away: "No files found matching", 0 jobs: a Cloud Storage transfer loads only
+    files added or changed since its last run.
+  - A runtime parameter, `.../weather/dt={run_time|"%Y-%m-%d"}/weather.csv`, run with a requested run time of
+    2026-12-14 06:00 UTC: "Loading 1 file(s) matching .../dt=2026-12-14/weather.csv", 24 records, "Transfer load
+    date: 20261214". This is the nightly-file pattern (and how a backfill picks a past night).
+- The table ended with 360 rows for 336 distinct hours: the last night was loaded twice (by the third and the fifth
+  config), because each config keeps its own record of what it loaded and `APPEND` adds again. Load jobs billed 0.
+
+Exact errors:
+- Changing the path of an existing config: `InvalidArgument: Immutable parameter data_path_template with value ...
+  cannot be changed to ...`. A new path means a new config.
+- (First recording attempt) `create_transfer_config(..., service_account_name=...)` as a keyword is refused by the
+  Python client (`TypeError: ... unexpected keyword argument 'service_account_name'`); it goes in the request object
+  (`CreateTransferConfigRequest(parent=..., transfer_config=..., service_account_name=...)`).
+- A lookup of the transfer's jobs in `region-eu.INFORMATION_SCHEMA.JOBS_BY_PROJECT` filtered on the service
+  account's email returned no rows within the hour; not investigated (the run logs name each load job instead).
+
+Teardown proven in the recording: no transfer config, dataset, service account, project grant or bucket grant left
+(one listing straight after a delete still showed the account for a few seconds; the next listing did not).
 
 ## Chapter 6: streaming in
 
@@ -803,9 +840,8 @@ Surprises and exact errors (one per failed run):
    once in Cloud Shell before print.
 3. Chapters 18 and 19: `region-eu.INFORMATION_SCHEMA.TABLE_STORAGE` is refused for the project owner (spike and
    chapter 4, same day). Try again on another day or in another project; otherwise the chapters use `tables.get`.
-4. Chapter 5: a Data Transfer Service run from Cloud Storage was not run. It needs a service account (create it,
-   grant `bigquery.jobUser` on the project, `WRITER` on the dataset, `storage.objectViewer` on the bucket) or a
-   console session. Run it once with the author's approval, or in the console, and record the run.
+4. Chapter 5: DONE 2026-12-18. The Data Transfer Service ran from Cloud Storage as a service account (Job User on
+   the project, `WRITER` on the dataset, Object Viewer on the bucket): `labs/ch05/run_transfer.sh`.
 5. Chapter 8: the interactive translation API (`v2alpha translateQuery`) returned `FailedPrecondition`. Try the
    console's interactive translator once, or drop the API from the chapter and show batch translation only.
 6. Chapter 8: is `start_date` in the public data true UTC or London wall-clock time? Check TfL's published CSVs

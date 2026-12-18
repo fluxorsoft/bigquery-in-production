@@ -163,3 +163,15 @@ none, connections named `nl-ch23` / `nl-ch31` none; data scans named `nl-ch27` n
 `nl-ch24-cq` none and no project IAM member containing `nl-ch23` or `nl-ch24` (the one `nl-ch2` member left is the chapter 22 lab's own account, running at the time); networks and firewall rules named `nl-ch23` none;
 buckets `*-nl-ch23` and `dataproc-*` none; the table grants to the Knowledge Catalog agent and the bucket and project
 grants to the connections' accounts removed. What stays: the six photos (49 KiB) and the `dataproc` API (see above).
+
+# Spend ledger: chapters 5 (transfer run), 9, 11 to 16 (2026-12-18)
+
+Run on 2026-12-18 (UTC) alongside the labs of chapters 18 to 33. Cap for these labs together: **USD 1**. Prices as
+in the first section (on-demand queries inside the free 1 TiB a month; loads, copies and extracts free; Cloud
+Storage Standard in europe-west4 USD 0.020 per GiB-month). Every resource below was made and deleted by the lab that
+names it, proven by the listing at the end of each recorded `run.out.txt`.
+
+| Lab | Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|---|
+| ch05 | Service account `nl-ch05-dts`, its project grant (Job User), dataset grant and bucket grant; dataset `nl_scratch_ch05` (five runs: three trials, one path experiment, the recorded run) | | 01:55 (first) | 02:22 (each run) | 0 |
+| ch05 | Transfer configs `nl-ch05-weather` (eight over the five runs) and 10 manual transfer runs | 4 load jobs, 720 rows in all | 01:58 (first) | 02:22 (each run) | 0 (loads are free) |

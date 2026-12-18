@@ -625,6 +625,63 @@ Surprises and exact errors:
 - In the lab's first version, `gcloud dataproc batches submit` printed the Java stack trace but the lab filtered out
   the line with the message; the lab now keeps lines with `"message"`, `denied` and `Caused by`.
 
+## Chapter 24: real-time analytics
+
+What ran (`labs/ch24/run.sh`, recorded 2026-12-18 00:26:51 to 00:44:08 UTC, after four failed runs, each torn
+down): a scratch table for dock status, a Pub/Sub topic and pull subscription, the service account `nl-ch24-cq`; an
+Enterprise reservation `nl-ch24-cq` in `EU`, **baseline 0, autoscale max 50**, with a **CONTINUOUS** assignment for
+the project; a continuous query (`labs/ch24/empty_dock_alerts.sql`: `EXPORT DATA ... format = 'CLOUD_PUBSUB'` over
+`APPENDS(TABLE ..., CURRENT_TIMESTAMP() - INTERVAL 1 MINUTE)`, every in-service reading with at most one bike becomes
+a message, the dock id also as an attribute) run as the service account; the chapter 6 generator writing a reading
+of every dock (797) every 5 s through the Storage Write API default stream; a streaming-pull subscriber timing each
+alert; then the query cancelled and everything deleted. No API enabled (bigqueryreservation and pubsub were on).
+
+Measured (this settles the spike's open item 4):
+- **A baseline-0 autoscaling reservation admits a continuous query.** Reservation and assignment created in 3 to 5 s
+  (assignment `ACTIVE`). Submitted 6 s later the query was refused (below); once accepted, it was **RUNNING 10 s
+  after submit**, and the **first alert arrived 38 s after the submit** (26 s after the first row of the run).
+- **Latency, row written to alert received** (both times from the laptop clock; 4,249 alerts): **median 3.9 s, p90
+  6.5 s**, min 0.3 s, max 89.4 s (the start-up). Row written to Pub/Sub publish time: median 4.0 s, p90 6.4 s.
+  **Steady state** (from 2 minutes after the first alert, 3,450 alerts): **median 3.5 s, p90 5.9 s**.
+- **Exactly once, nothing lost:** the table held 121,144 rows inside the query's window, 4,249 of them met the
+  alert condition, and **4,249 alerts arrived, 4,249 distinct** (dock, reading). (The generator's own count, 4,308,
+  included readings written before the window during the refusals.)
+- One message: body JSON `{dock_id, ts, bikes_available, ebikes_available, empty_docks, alert}`, attributes
+  `{'kind': 'empty-dock', 'dock_id': '686'}` from the `_ATTRIBUTES` JSON column.
+- Run: 122,738 rows in 12.4 minutes; the query ran 13.7 minutes; cancel took 22 s and the job ended `stopped`: "Job
+  execution was cancelled: User requested cancellation".
+- **Slots:** the job's own slot time was 0.760 slot-hours, **an average of 3.3 slots**, but the reservation's
+  autoscaler held **50 slots every minute from 00:29 to 00:43** (`INFORMATION_SCHEMA.RESERVATIONS_TIMELINE`, read in
+  `region-eu`: it worked, unlike `TABLE_STORAGE`; read straight after the run it had only 10 of the minutes, the rest
+  appeared later). Billed is what the autoscaler holds: about 15 minutes x 50 slots = 12.5 slot-hours = **about
+  USD 0.83** at USD 0.066 a slot-hour. A continuous query keeps its slots for as long as it runs, so a smaller
+  `max_slots` is the cost lever; at this load 50 is far more than it needed. (Release notes: fluid scaling, per-second
+  billing with no minimum for autoscaling reservations, GA 3 June 2026.)
+- 8 ordinary query jobs by the user, 40 MiB billed. The Write API is free up to 2 TiB a month; Pub/Sub moved about
+  4,300 small messages (inside the free 10 GiB).
+
+Surprises and exact errors (one per failed run):
+1. **The service account must be known to Pub/Sub first:** the topic grant right after creating the account failed
+   with `InvalidArgument: 400 Service account SERVICE_ACCOUNT[...] does not exist.` The lab now retries.
+2. **Publisher is not enough.** With `roles/pubsub.publisher` on the topic, the query ran for 1.6 minutes and then
+   ended: `accessDenied ... Access Denied: BigQuery BigQuery: <SERVICE_ACCOUNT[...]> used to submit the job does not
+   have permission to access the topic; failed to get topic schema`. Adding `roles/pubsub.viewer` on the topic
+   (`pubsub.topics.get`) fixed it. A user account cannot run a continuous query that exports to Pub/Sub (docs), so
+   the query is submitted with `connectionProperties` `service_account` = the account; the user needs
+   `iam.serviceAccounts.actAs` on it (the project owner has it).
+3. **A new CONTINUOUS assignment is not seen at once:** submitted 6 s after the assignment was ACTIVE: `invalid:
+   Continuous queries require the project to have a CONTINUOUS assignment to a reservation. No such reservation was
+   found in region EU.` In the recording it was refused three times (00:28:20, 00:28:51, 00:29:22) and accepted at
+   00:29:52, **about 1.5 minutes after the assignment**. The lab submits, looks after 10 s and tries again.
+4. **The Write API and a re-made table name (chapter 6 again):** the run after a failed one, with the table dropped
+   and made again under the same name, failed on the first append: `Unknown: There was a problem opening the
+   stream.` The table name now carries the run's timestamp.
+5. In one failed run the first append to a table made a minute earlier took about 90 s; the lab now writes one
+   reading of every dock (and waits for it) before it submits the query.
+- Every failed run's clean-up deleted the reservation, assignment, topic, subscription, account and dataset (listed
+  empty each time). A continuous query that never ran on slots costs nothing: the timeline shows 0 slots for the
+  failed attempts.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

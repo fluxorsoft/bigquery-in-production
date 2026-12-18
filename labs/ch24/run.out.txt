@@ -1,0 +1,58 @@
+started 2026-12-18 00:26:51 UTC
+
+== 1. the table, the topic and subscription, a service account with the least it needs
+table nl_scratch_ch24.ch24_dock_status_1797553611 (same shape as northlight_landing.dock_status)
+Pub/Sub topic nl-ch24-empty-dock-alerts and pull subscription nl-ch24-empty-dock-alerts-pull (the vans' side)
+service account nl-ch24-cq (a continuous query that exports to Pub/Sub must run as one)
+  BigQuery Data Viewer on the dock status table only (read it and export from it)
+  Pub/Sub Publisher and Pub/Sub Viewer on the alert topic only
+waiting 60 s for the grants to take effect
+
+== 2. an Enterprise reservation, baseline 0, autoscale 50, assigned for CONTINUOUS jobs
+reservation nl-ch24-cq: edition ENTERPRISE, baseline 0 slots, autoscale max 50 slots, created 00:28:15 UTC
+assignment: assignee projects/your-project-id, job type CONTINUOUS, state ACTIVE (3 s)
+
+== 3. live: the continuous query, dock status every 5 s, alerts arriving
+first append (797 rows) took 0.4 s
+  00:28:20 submitted, refused: Continuous queries require the project to have a CONTINUOUS assignment to a reservation. No such reservation was found in region EU.
+  00:28:51 submitted, refused: Continuous queries require the project to have a CONTINUOUS assignment to a reservation. No such reservation was found in region EU.
+  00:29:22 submitted, refused: Continuous queries require the project to have a CONTINUOUS assignment to a reservation. No such reservation was found in region EU.
+continuous query submitted 00:29:52 UTC as nl-ch24-cq: job nl-ch24-cq-ecaad..., state RUNNING 10 s later
+  00:30:05 job RUNNING; rows written 3,985; alerts expected 137, received 0
+first alert received 00:30:30 UTC: 38 s after the query was submitted, 26 s after the first row
+  00:35:05 job RUNNING; rows written 51,805; alerts expected 1,789, received 1,730
+  00:40:05 job RUNNING; rows written 99,625; alerts expected 3,523, received 3,464
+generator stopped 00:42:30 UTC: 122,738 rows in 12.4 minutes, one reading of every dock every 5 s; 4,308 of them should alert
+alerts received: 4,249 (expected 4,308); distinct (dock, reading): 4,249
+  row written -> alert received (laptop clock both ends): median 3.9 s, p90 6.5 s, max 89.4 s, min 0.3 s
+  row written -> published by BigQuery (Pub/Sub publish time): median 4.0 s, p90 6.4 s, max 86.0 s, min 0.6 s
+  steady state (from 2 minutes after the first alert): median 3.5 s, p90 5.9 s over 3,450 alerts
+  one message: attributes {'kind': 'empty-dock', 'dock_id': '686'}
+continuous query cancelled 00:43:37 UTC: state DONE after 22 s; error result {"reason": "stopped", "message": "Job execution was cancelled: User requested cancellation"}
+
+== 4. what the continuous query used
+rows in the table inside the query's window (from 1 minute before it started): 121,144; of them should alert: 4,249
+continuous query job: state DONE, ran 13.7 minutes, total slot time 0.760 slot-hours (average 3.3 slots), bytes processed 0, reservation nl-ch24-cq, ended with stopped: Job execution was cancelled: User requested cancellation
+reservation timeline: 10 minutes recorded; autoscaled slots above 0 in 10 of them; slot-minutes 500 = 8.33 slot-hours = USD 0.550 at the EU Enterprise rate of USD 0.066 a slot-hour
+  autoscaled slot values seen: [50]; first minute above 0: 00:29 UTC
+
+== 5. what this lab ran and billed
+  QUERY: 8 jobs by this user, billed 40 MiB on demand
+  the continuous query is billed by the reservation's slots, not by bytes; the Storage Write API is free up to 2 TiB a month
+
+== 6. clean up: query, assignment, reservation, topic, account, dataset (and the listing that proves it)
+running continuous queries cancelled: done
+  reservation deleted 00:43:55 UTC
+CONTINUOUS assignment and reservation nl-ch24-cq: done
+Pub/Sub subscription nl-ch24-empty-dock-alerts-pull and topic nl-ch24-empty-dock-alerts: done
+dataset nl_scratch_ch24 (and the table grant with it): done
+service account nl-ch24-cq (its topic grant went with the topic): done
+reservations in EU: []
+assignments in EU of type CONTINUOUS: []
+running jobs named nl-ch24: []
+topics named nl-ch24: []
+subscriptions named nl-ch24: []
+datasets named nl_scratch_ch24: []
+service accounts named nl-ch24: []
+times (UTC): reservation_created 00:28:15, first_submit 00:28:20, submitted 00:29:52, generator_start 00:30:05, generator_stop 00:42:30, cancelled 00:43:37, reservation_deleted 00:43:55
+ended 00:44:08 UTC

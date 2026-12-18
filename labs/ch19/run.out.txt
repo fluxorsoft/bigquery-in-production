@@ -1,0 +1,140 @@
+started 2026-12-18 03:26:12 UTC
+
+== 1. the month so far, every job in the project in EU
+JOBS_BY_PROJECT, this month by job type: bytes_processed=927,984 bytes_billed=20,971,520 (20.0 MiB) slot_ms=1,293 elapsed_s=0.6 cache_hit=False
+  QUERY     2,566 jobs (325 failed), billed 244.07 GiB,    24.99 slot-hours
+  (none)        4 jobs (0 failed), billed    5.0 MiB,     0.01 slot-hours
+  LOAD         73 jobs (7 failed), billed    0.0 MiB,     0.06 slot-hours
+  COPY         12 jobs (0 failed), billed    0.0 MiB,     0.00 slot-hours
+  EXTRACT       7 jobs (0 failed), billed    0.0 MiB,     4.81 slot-hours
+  month to date: 244.08 GiB billed = 0.238 TiB = 23.8% of the free 1 TiB; USD 1.49 at list price, USD 0.00 after the free tier
+
+== 2. cost attribution by the label every lab sets
+JOBS_BY_PROJECT, query jobs by the label lab: bytes_processed=1,483,643 bytes_billed=20,971,520 (20.0 MiB) slot_ms=1,172 elapsed_s=0.6 cache_hit=False
+  ch17                 94 jobs  billed  51.87 GiB  USD  0.317     5.58 slot-hours
+  ch04                 43 jobs  billed  48.43 GiB  USD  0.296     0.16 slot-hours
+  ch09                114 jobs  billed  30.28 GiB  USD  0.185     1.80 slot-hours
+  (other or none)     875 jobs  billed  26.25 GiB  USD  0.160     3.99 slot-hours
+  ch10                 51 jobs  billed  22.10 GiB  USD  0.135     1.59 slot-hours
+  ch13                156 jobs  billed  19.26 GiB  USD  0.118     3.45 slot-hours
+  ch03                  7 jobs  billed  10.22 GiB  USD  0.062     3.66 slot-hours
+  ch08                 25 jobs  billed   7.64 GiB  USD  0.047     0.42 slot-hours
+  ch15                 54 jobs  billed   7.59 GiB  USD  0.046     0.25 slot-hours
+  ch12                 59 jobs  billed   6.22 GiB  USD  0.038     0.52 slot-hours
+  ch16                187 jobs  billed   3.44 GiB  USD  0.021     0.05 slot-hours
+  ch14                125 jobs  billed   1.79 GiB  USD  0.011     0.06 slot-hours
+  ch18                 95 jobs  billed   1.33 GiB  USD  0.008     0.08 slot-hours
+  ch11                 96 jobs  billed   1.31 GiB  USD  0.008     0.05 slot-hours
+  ch23                 16 jobs  billed   1.26 GiB  USD  0.008     0.87 slot-hours
+  ch28                 31 jobs  billed  992.0 MiB  USD  0.006     0.46 slot-hours
+  ch27                 13 jobs  billed  532.0 MiB  USD  0.003     0.01 slot-hours
+  ch20                 41 jobs  billed  480.0 MiB  USD  0.003     0.00 slot-hours
+  ch29                 21 jobs  billed  458.0 MiB  USD  0.003     0.53 slot-hours
+  ch26                104 jobs  billed  400.0 MiB  USD  0.002     0.01 slot-hours
+  ch33                 38 jobs  billed  400.0 MiB  USD  0.002     0.01 slot-hours
+  ch30                 28 jobs  billed  368.0 MiB  USD  0.002     0.07 slot-hours
+  ch31                 28 jobs  billed  290.0 MiB  USD  0.002     0.55 slot-hours
+  ch19                 22 jobs  billed  281.0 MiB  USD  0.002     0.01 slot-hours
+  ch05                 31 jobs  billed  260.0 MiB  USD  0.002     0.01 slot-hours
+  ch25                 46 jobs  billed  240.0 MiB  USD  0.001     0.01 slot-hours
+  ch07                 52 jobs  billed  220.0 MiB  USD  0.001     0.02 slot-hours
+  ch21                 12 jobs  billed  110.0 MiB  USD  0.001     0.00 slot-hours
+  ch24                 21 jobs  billed  100.0 MiB  USD  0.001     0.76 slot-hours
+  ch22                 24 jobs  billed   60.0 MiB  USD  0.000     0.00 slot-hours
+  ch06                 58 jobs  billed   30.0 MiB  USD  0.000     0.00 slot-hours
+
+== 3. who spends it
+JOBS_BY_PROJECT by user: bytes_processed=1,081,069 bytes_billed=20,971,520 (20.0 MiB) slot_ms=1,150 elapsed_s=0.5 cache_hit=False
+  a person                            2,071 jobs  billed 236.90 GiB    29.40 slot-hours
+  nl-ch09-analyst (service account)      11 jobs  billed   3.73 GiB     0.06 slot-hours
+  nl-ch20-dataform (service account)    290 jobs  billed   1.80 GiB     0.09 slot-hours
+  nl-ch21-runner (service account)      157 jobs  billed   1.07 GiB     0.05 slot-hours
+  other service accounts                 33 jobs  billed  436.0 MiB     0.04 slot-hours
+  nl-ch25-council (service account)      16 jobs  billed   80.0 MiB     0.00 slot-hours
+  nl-ch26-ops (service account)          38 jobs  billed   40.0 MiB     0.00 slot-hours
+  nl-ch26-fares (service account)        12 jobs  billed   20.0 MiB     0.00 slot-hours
+  nl-ch18-meta (service account)          4 jobs  billed   20.0 MiB     0.00 slot-hours
+  nl-ch25-ops (service account)           8 jobs  billed   20.0 MiB     0.00 slot-hours
+  nl-ch25-fares (service account)         8 jobs  billed   20.0 MiB     0.00 slot-hours
+  nl-ch26-zone (service account)         13 jobs  billed    0.0 MiB     0.00 slot-hours
+  nl-ch19-meta (service account)          1 jobs  billed    0.0 MiB     0.00 slot-hours
+  nl-ch23-spark (service account)         2 jobs  billed    0.0 MiB     0.23 slot-hours
+
+== 4. the five biggest queries this month
+the five biggest queries of this book's labs this month: bytes_processed=3,886,120 bytes_billed=20,971,520 (20.0 MiB) slot_ms=1,395 elapsed_s=0.6 cache_hit=False
+  12-17 23:33 ch08  SELECT                    6.21 GiB     1,413 slot-s  -- Migration validation by hand: the source (the public table, standing in for the old war
+  12-17 22:59 ch04  SELECT                    5.48 GiB        66 slot-s  SELECT * FROM `your-project-id.northlight.trips_history` LIMIT 10
+  12-17 23:13 ch04  SELECT                    5.44 GiB        52 slot-s  SELECT * FROM `your-project-id.northlight.trips_history` LIMIT 10
+  12-17 23:13 ch04  SELECT                    5.34 GiB        47 slot-s  SELECT * FROM `your-project-id.northlight.trips_history` LIMIT 10
+  12-17 23:59 ch10  INSERT                    4.35 GiB       793 slot-s  INSERT INTO `your-project-id.nl_ch10_open.trips_iceberg` SELECT rental_id, bike_i
+
+== 5. slots by the hour, last 24 hours
+JOBS_TIMELINE_BY_PROJECT, last 24 hours: bytes_processed=1,374,373 bytes_billed=20,971,520 (20.0 MiB) slot_ms=1,189 elapsed_s=0.4 cache_hit=False
+  12-17 18:00     0.00 slot-hours  (busiest single job-second 4 slots)
+  12-17 19:00     0.00 slot-hours  (busiest single job-second 0 slots)
+  12-17 21:00     5.57 slot-hours  (busiest single job-second 2,889 slots)
+  12-17 22:00     3.89 slot-hours  (busiest single job-second 2,000 slots)
+  12-17 23:00     4.59 slot-hours  (busiest single job-second 1,757 slots)
+  12-18 00:00     3.12 slot-hours  (busiest single job-second 774 slots)
+  12-18 01:00     2.65 slot-hours  (busiest single job-second 1,219 slots)
+  12-18 02:00     9.96 slot-hours  (busiest single job-second 3,287 slots)
+  12-18 03:00     0.08 slot-hours  (busiest single job-second 15 slots)
+  peak: 3,287 slots in the second 12-18 02:06:15 UTC (all jobs together)
+
+== 6. labels on a job and on every statement of a script
+a fares query with labels team=fares, purpose=reconciliation: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+a two-statement script that sets @@query_label (no job labels): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.8 cache_hit=None
+  job               SELECT   labels: lab=ch19, purpose=reconciliation, team=fares
+  job               SCRIPT   labels: None
+  child of a script SELECT   labels: lab=ch19, purpose=rebalancing, team=operations
+  child of a script SELECT   labels: lab=ch19, purpose=rebalancing, team=operations
+what each team spent in this step: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=834 elapsed_s=0.6 cache_hit=False
+  team fares       1 jobs, billed 0.0 MiB
+  team operations  2 jobs, billed 0.0 MiB
+
+== 7. the brakes: dry run, maximum bytes billed, the custom quota
+dry run of a SELECT * over the whole history: would process 10,275,732,558 bytes (9.57 GiB), USD 0.0584; a dry run costs nothing
+with maximum_bytes_billed = 1 GiB: REFUSED InternalServerError: Query exceeded limit for bytes billed: 1073741824. 10276044800 or higher required.; reason: bytesBilledLimitExceeded, message: Query exceeded limit for bytes billed: 1073741824. 10276044800 or higher required.
+  the refused job in JOBS: reason bytesBilledLimitExceeded, bytes billed None, bytes processed None
+custom quota 1/d/{project}: effective 209,715,200 MiB = 200 TiB, no override set
+custom quota 1/d/{project}/{user}: effective unlimited, no override set
+
+== 8. storage from the region-level view
+project options: [('enable_info_schema_storage', 'true')]
+region-level TABLE_STORAGE as you (project owner): REFUSED Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the project level) to query system entity your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE.; reason: accessDenied, message: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User d
+service account nl-ch19-meta: created
+  roles/bigquery.metadataViewer on the project: granted
+  roles/bigquery.jobUser on the project: granted
+as nl-ch19-meta (Metadata Viewer and Job User on the project): the view answers (2 s of retries)
+  the view answered with no Northlight rows
+  the whole view as nl-ch19-meta: 78 rows in 26 datasets, newest change 2026-12-18 03:18 UTC
+
+== 9. the budget
+budget 'northlight-labs': 5 GBP, projects ['projects/123456789012'], credits INCLUDE_ALL_CREDITS, thresholds 50%, 90%, 100%, 100% forecast
+  Pub/Sub topic for programmatic alerts: none (emails only)
+
+== 10. the real bill: the billing export, this book's lines
+billing export table: gcp_billing_export_v1_<billing account> (standard usage cost, hourly rows)
+  newest row exported 2026-12-17 23:49 UTC, for usage up to 2026-12-17 21:00 UTC
+this book's lines in the billing export, this month: bytes_processed=31,619,909 bytes_billed=32,505,856 (31.0 MiB) slot_ms=641 elapsed_s=0.2 cache_hit=False
+  BigQuery       Active Logical Storage                               europe        0.047 gibibyte month cost USD  0.0000 credits   0.0000
+  BigQuery       Analysis                                             europe        0.000 tebibyte       cost USD  0.0000 credits   0.0000
+
+== 11. an alert on bytes billed (Cloud Monitoring)
+metric bigquery.googleapis.com/query/scanned_bytes_billed, last 6 hours, summed by the hour (all locations): 0 points
+alert policy 'nl-ch19-bytes-billed' created: condition 'bytes billed over 50 GiB in an hour', threshold 53,687,091,200 bytes, notification channels [] (none: it would only open incidents in the console)
+
+== 12. Northlight's monthly bill, line by line
+queries: 244.31 GiB billed in 18 days of this month (labs and trial runs; most of it the lab recordings). List price USD 1.49; inside the free 1 TiB: USD 0
+storage, physical billing: 1.08 GiB (with time travel) at USD 0.044 = USD 0.048 a month before the free 10 GiB; USD 0 after it. Under logical billing: 9.60 GiB, USD 0.192 before the free tier
+raw-zone bucket: 1.81 GiB in europe-west4 Standard at USD 0.020 = USD 0.036 a month (Cloud Storage's free tier does not apply in Europe)
+paid lab sessions this month (reservations, Spark, Dataflow, Datastream, Knowledge Catalog, Gemini): see docs/spend.md; they were one-off and are not part of the steady monthly bill
+steady monthly bill at Northlight's lab size: about USD 0.04 (the bucket) plus zero for BigQuery inside the free tier
+  18 jobs labelled ch19 by you since the lab started (INFORMATION_SCHEMA itself bills at least 10 MiB a query), billed 211.0 MiB, slot time 11 s: USD 0.0013 at list price, 0 inside the free tier
+
+== 13. clean up: the alert policy and the test account (and the listing that proves it)
+service account nl-ch19-meta: deleted
+project IAM bindings naming nl-ch19-meta: 0
+alert policy 'nl-ch19-bytes-billed' deleted (HTTP 200)
+alert policies named nl-ch19-bytes-billed: []
+ended 03:29:40 UTC

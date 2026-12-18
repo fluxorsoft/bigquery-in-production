@@ -1511,14 +1511,65 @@ Measured (recorded run):
   `total_bytes_processed` is `None`), and `keys` cannot be a column alias read from a Python row (it is the row's own
   method).
 
+## Chapter 19: watching the money
+
+What ran (`labs/ch19/run.sh`, recorded 2026-12-18 03:26:12 to 03:29:40 UTC, after the other labs of the day, so the
+month's figures include them): the month from `region-eu.INFORMATION_SCHEMA.JOBS_BY_PROJECT` by job type, by the
+`lab` label and by principal, the five biggest queries, slots by the hour from `JOBS_TIMELINE_BY_PROJECT`, labels on a
+job and through `@@query_label`, the brakes (dry run, `maximum_bytes_billed`, the custom quota), the region-level
+storage view, the budget, the billing export, a Cloud Monitoring alert policy (made and deleted) and the monthly bill.
+The project is shared with other work: the lab prints only this book's labels and lab accounts by name and sums the
+rest.
+
+Measured (recorded run):
+- **Month to date (17 and 18 December): 2,566 query jobs (325 failed), 244.07 GiB billed, 24.99 slot-hours; 73 load,
+  12 copy and 7 extract jobs billed nothing.** 244.08 GiB = 0.238 TiB, 23.8% of the free 1 TiB: USD 1.49 at list
+  price, USD 0 after the free tier.
+- By label: chapter 17 (the reservation lab) 51.87 GiB, chapter 4 48.43 GiB (`SELECT *` with `LIMIT` on purpose),
+  chapter 9 30.28 GiB; unlabelled or other 26.25 GiB in 875 jobs. A person ran 2,071 jobs and 236.90 GiB; the biggest
+  lab account was `nl-ch09-analyst` (3.73 GiB). Four jobs had no job type (5 MiB).
+- The five biggest queries of the labs: a chapter 8 validation query 6.21 GiB (1,413 slot-s), three chapter 4
+  `SELECT * ... LIMIT 10` on the history at 5.34 to 5.48 GiB each, a chapter 10 Iceberg `INSERT` 4.35 GiB.
+- Slots: the busiest hour 02:00 on 18 December, 9.96 slot-hours; **peak 3,287 slots in one second (02:06:15 UTC), all
+  on demand.**
+- **Labels:** job labels (`team=fares`, `purpose=reconciliation`) on the job; with `SET @@query_label =
+  'lab:ch19,team:operations,purpose:rebalancing'` the script job itself has **no labels** and each child statement
+  carries them, so a cost query by label must read child jobs, not the script. (Both repeat queries were cache hits in
+  the recorded run: 0 bytes billed.)
+- **Brakes:** a dry run of `SELECT *` over the history: 10,275,732,558 bytes (9.57 GiB, USD 0.0584 at list price),
+  free. With `maximum_bytes_billed` 1 GiB: `Query exceeded limit for bytes billed: 1073741824. 10276044800 or higher
+  required.` (reason `bytesBilledLimitExceeded`; the Python client raises it as `InternalServerError`); the refused job
+  is in JOBS with bytes billed NULL. Custom quota (Service Usage API): query usage per day per project effective
+  **200 TiB** (209,715,200 MiB), per user unlimited, no override set.
+- **Storage view, second attempt:** the project option `enable_info_schema_storage` reads `true` (set in chapter 18
+  at about 02:14). As the owner `TABLE_STORAGE` is still refused (`User does not have the required permissions
+  ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at t...`); **as a service account with Metadata Viewer
+  and Job User on the project it answers at once, but with no rows for `northlight` or `northlight_landing`**: the
+  whole view held 78 rows in 26 datasets, newest change 03:18. It seems to list only tables whose storage changed
+  after the option was turned on; Northlight's base tables, not written since, are missing. The chapters should keep
+  `tables.get` (and the dataset-level view) for storage figures.
+- **Budget** `northlight-labs`: 5 GBP for this project, all credits included, thresholds 50%, 90%, 100% and 100%
+  forecast, e-mails only (no Pub/Sub topic).
+- **Billing export:** newest row exported 2026-12-17 23:49 UTC for usage up to 21:00 UTC, so about 3 hours behind and
+  none of 18 December yet. BigQuery lines in `europe` this month: Analysis 0.000 TiB, USD 0; Active Logical Storage
+  0.047 GiB-month, USD 0.
+- **Cloud Monitoring:** `bigquery.googleapis.com/query/scanned_bytes_billed` returned **0 points** for the last 6
+  hours, although 9.96 slot-hours ran in that window; not explained (it may report only some kinds of query). An
+  alert policy over 50 GiB an hour was created and deleted; the first try was refused: `Request was missing field
+  alert_policy.documentation.mime_type: non-empty content requires non-empty MIME type and vice versa.`
+- **The monthly bill:** queries 244 GiB in 18 days (USD 1.49 at list price, 0 inside the free tier); storage 1.08 GiB
+  physical (USD 0.048 a month before the free 10 GiB; 9.60 GiB, USD 0.192, under logical billing); the raw bucket
+  1.81 GiB, USD 0.036 a month. Steady bill at Northlight's lab size: about USD 0.04 a month.
+- The lab: 18 jobs labelled ch19, 211 MiB billed (USD 0.0013 at list price).
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a
    billing account. Run it in a throwaway project, or quote the documentation.
 2. `bq` CLI commands in the chapter text were not run on the recording machine (its `bq` is broken): run them
    once in Cloud Shell before print.
-3. Chapters 18 and 19: `region-eu.INFORMATION_SCHEMA.TABLE_STORAGE` is refused for the project owner (spike and
-   chapter 4, same day). Try again on another day or in another project; otherwise the chapters use `tables.get`.
+3. Chapters 18 and 19: `region-eu.INFORMATION_SCHEMA.TABLE_STORAGE` needs the project option `region-eu.enable_info_schema_storage` = TRUE (chapter 18 set it; it stays on). Even then the project owner is refused while a service account with Metadata Viewer and Job User reads it, and 70 minutes later it held no rows for Northlight's base tables (chapter 19). The chapters use `tables.get` (the owner was also refused in the spike and
+   chapter 4). Try again in a few days.
 4. Chapter 5: DONE 2026-12-18. The Data Transfer Service ran from Cloud Storage as a service account (Job User on
    the project, `WRITER` on the dataset, Object Viewer on the bucket): `labs/ch05/run_transfer.sh`.
 5. Chapter 8: the interactive translation API (`v2alpha translateQuery`) returned `FailedPrecondition`. Try the

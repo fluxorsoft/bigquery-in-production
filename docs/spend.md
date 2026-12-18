@@ -271,3 +271,11 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Taxonomy `nl-ch26-northlight` (eu) with two policy tags, data policies `nl_ch26_rider_hash` and `nl_ch26_payment_default` | | about 03:01 (first) | 03:19 (each run) | 0 |
 | Data Catalog API, turned on for each run and off again | | 02:41 | 03:19 | 0 |
 | Queries (recorded run) | 150 MiB billed | 03:13 | | 0 |
+
+### Chapter 19: watching the money
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Service account `nl-ch19-meta` (Metadata Viewer and Job User on the project; three runs) | | 03:20 (first) | 03:29 (each run) | 0 |
+| Alert policy `nl-ch19-bytes-billed` (Cloud Monitoring, no notification channel) | | 03:29 | 03:29 | 0 |
+| Queries on `INFORMATION_SCHEMA` and the billing export (recorded run) | 211 MiB billed | 03:26 | | 0 (USD 0.0013 at list price) |

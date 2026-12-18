@@ -1,0 +1,138 @@
+started 2026-12-17 23:58:03 UTC
+
+== 1. 300 feedback rows, a connection in EU, two grants for its service account
+300 feedback rows: bytes_processed=149,679 bytes_billed=10,485,760 (10.0 MiB) slot_ms=555 elapsed_s=0.7 cache_hit=False
+  300 rows, 228 distinct texts, 160 rated 1 or 2, 16,621 characters in all
+connection eu.nl-ch31-ai created; its service account SERVICE_ACCOUNT[gcp-sa-bigquery-condel]
+granted Vertex AI User (roles/aiplatform.user) on the project to the connection's service account
+granted Storage Object Viewer on the raw bucket to the connection's service account (for the photos)
+waiting 60 s for the grants to take effect
+
+== 2. damage photos in the raw bucket (synthetic, drawn by the lab)
+uploaded 6 PNG photos, 49 KiB in all, to gs://.../northlight/photos/dt=2026-12-14/
+
+== 3. AI.GENERATE with an output schema: topic, sentiment, vehicle id
+AI.GENERATE on 300 rows: bytes_processed=23,521 bytes_billed=10,485,760 (10.0 MiB) slot_ms=22,299 elapsed_s=2.2 cache_hit=False
+  wall clock 3 s
+  300 calls: 300 answered, 0 failed
+  model version gemini-3.5-flash-lite; tokens: prompt 44,559, output 9,382, thinking 0
+  topic and sentiment, most common first:
+    praise / positive: 56
+    dock / negative: 41
+    other / negative: 31
+    brakes / negative: 31
+    chain / negative: 29
+    payment / positive: 28
+    payment / negative: 28
+    tyres / neutral: 22
+  a sample:
+    "Dock Aintree Street, Fulham was full when I arrived, I had to ride to another one and pay extra." -> topic=dock, sentiment=negative, vehicle_id=0
+    "Bike 305342 had a flat-ish tyre but I managed." -> topic=tyres, sentiment=neutral, vehicle_id=305342
+    "The brakes on bike 303149 felt weak going downhill. Please check it." -> topic=brakes, sentiment=negative, vehicle_id=303149
+    "Great ride along the river, the e-bike was fully charged." -> topic=praise, sentiment=positive, vehicle_id=0
+  vehicle id: 134 of the 134 texts that name a vehicle got the right id back
+
+== 4. the older form: a remote model and ML.GENERATE_TEXT
+remote model + ML.GENERATE_TEXT on 5 rows: bytes_processed=23,521 bytes_billed=20,971,520 (20.0 MiB) slot_ms=3,048 elapsed_s=3.2 cache_hit=None
+  "Dock Aintree Street, Fulham was full when I arrived, I had to ride to another one and pay extra."
+    -> We sincerely apologize for the inconvenience and the extra charge, and we have promptly refunded the additional fee to your account. 
+  "The brakes on bike 303149 felt weak going downhill. Please check it."
+    -> Thank you for letting us know about the brakes on bike 303149; we will have our maintenance team inspect and service it right away. 
+  "No bikes at Tower Wharf, Bermondsey at 8 in the morning again."
+    -> Thank you for bringing this to our attention, and we apologize for the inconvenience at Tower Wharf this morning; we will investigate this with our team to ensure bikes are available for you moving forward. 
+  "The app charged me twice for one ride, payment p-200003055."
+    -> I sincerely apologize for the double charge on payment p-200003055, and I have just initiated a refund for the duplicate amount. 
+  "Dock Smith Square, Westminster was full when I arrived, I had to ride to another one and pay extra."
+    -> "Thank you for bringing this to our attention, and we sincerely apologize for the inconvenience and extra charge; please reach out to our customer support team so we can arrange a refund for you." 
+
+== 5. AI.CLASSIFY into fixed topics, against AI.GENERATE's answers
+AI.CLASSIFY on 300 rows: bytes_processed=21,121 bytes_billed=10,485,760 (10.0 MiB) slot_ms=14,749 elapsed_s=2.0 cache_hit=False
+  wall clock 3 s
+  praise: 63 (AI.GENERATE gave the same topic for 56)
+  payment: 56 (AI.GENERATE gave the same topic for 56)
+  other: 44 (AI.GENERATE gave the same topic for 30)
+  brakes: 31 (AI.GENERATE gave the same topic for 31)
+  chain: 29 (AI.GENERATE gave the same topic for 29)
+  dock: 28 (AI.GENERATE gave the same topic for 27)
+  battery or motor: 25 (AI.GENERATE gave the same topic for 5)
+  tyres: 24 (AI.GENERATE gave the same topic for 24)
+  AI.CLASSIFY and AI.GENERATE agree on 258 of 300 rows
+  disagree: "No bikes at Tower Wharf, Bermondsey at 8 in the morning again." classify=other generate=dock
+  disagree: "Scooter 302935 cut out in the middle of the road. That is dangerous." classify=battery or motor generate=motor
+  disagree: "Great ride along the river, the e-bike was fully charged." classify=praise generate=battery or motor
+
+== 6. AI.IF as a filter, AI.SCORE to rank
+AI.IF filter + AI.SCORE: bytes_processed=21,121 bytes_billed=10,485,760 (10.0 MiB) slot_ms=1,916,536 elapsed_s=116.2 cache_hit=False
+  wall clock 118 s
+  AI.IF kept 134 of 300 rows as a safety risk
+  most urgent (AI.SCORE, 1 to 10):
+    10.0: "Scooter 300019 cut out in the middle of the road. That is dangerous."
+    10.0: "Scooter 300022 cut out in the middle of the road. That is dangerous."
+    10.0: "Scooter 300539 cut out in the middle of the road. That is dangerous."
+    10.0: "Scooter 300827 cut out in the middle of the road. That is dangerous."
+    10.0: "Scooter 300867 cut out in the middle of the road. That is dangerous."
+  urgency from 1.0 to 10.0; the kept rows come from 5 comment templates
+
+== 7. AI.AGG: one summary per channel
+AI.AGG per channel: bytes_processed=21,121 bytes_billed=10,485,760 (10.0 MiB) slot_ms=1,649 elapsed_s=1.2 cache_hit=False
+  app (120 rows rated 1 or 2):
+    * Vehicle maintenance and safety issues, specifically regarding weak brakes, loose chains, and scooters unexpectedly cutting out in traffic.
+    * Billing errors involving the app charging riders twice for a single trip.
+    * Station availability problems, including docks being completely full upon arrival or entirely empty of bikes during morning hours.
+  web (40 rows rated 1 or 2):
+    * **Mechanical and safety issues:** Riders frequently report faulty bike brakes, slipping chains, and scooters unexpectedly cutting out mid-ride.
+    * **Availability problems:** Users complain about arriving at full docking stations (forcing them to travel further and pay extra) and finding specific locations entirely out of bikes during morning hours.
+    * **Billing errors:** Customers are experiencing issues with the app charging them twice for a single ride.
+
+== 8. embeddings and VECTOR_SEARCH
+remote embedding model + ML.GENERATE_EMBEDDING on 300 rows: bytes_processed=23,521 bytes_billed=20,971,520 (20.0 MiB) slot_ms=7,002 elapsed_s=8.6 cache_hit=None
+  wall clock 9 s
+  300 of 300 rows embedded, 768 dimensions each
+VECTOR_SEARCH 'the brakes do not work properly': bytes_processed=1,866,721 bytes_billed=10,485,760 (10.0 MiB) slot_ms=678 elapsed_s=0.5 cache_hit=False
+    0.3126  "The brakes on bike 305160 felt weak going downhill. Please check it."
+    0.3147  "The brakes on bike 305574 felt weak going downhill. Please check it."
+    0.3153  "The brakes on bike 305861 felt weak going downhill. Please check it."
+    0.3158  "The brakes on bike 300986 felt weak going downhill. Please check it."
+    0.3159  "The brakes on bike 302098 felt weak going downhill. Please check it."
+VECTOR_SEARCH 'I was charged twice': bytes_processed=1,866,721 bytes_billed=10,485,760 (10.0 MiB) slot_ms=609 elapsed_s=0.5 cache_hit=False
+    0.3042  "The app charged me twice for one ride, payment p-201102850."
+    0.3102  "The app charged me twice for one ride, payment p-200310862."
+    0.3108  "The app charged me twice for one ride, payment p-200806725."
+    0.3109  "The app charged me twice for one ride, payment p-200203150."
+    0.3111  "The app charged me twice for one ride, payment p-200309165."
+
+== 9. a vector index on 300 rows
+CREATE VECTOR INDEX: REFUSED BadRequest: Total rows 300 is smaller than min allowed 5000 for CREATE VECTOR INDEX query with the IVF index type. Please use VECTOR_SEARCH table-valued function directly to perform the similarity search.
+
+== 10. photos as ObjectRef values: is the brake cable cut?
+AI.GENERATE on 6 ObjectRef photos: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=15,458 elapsed_s=3.5 cache_hit=False
+  wall clock 4 s
+  photo-300585-cable-cut-and-flat.png: brake_cable_cut=True tyre_flat=False other='none'
+  photo-302037-ok.png: brake_cable_cut=False tyre_flat=False other='None'
+  photo-302379-chain-off.png: brake_cable_cut=False tyre_flat=False other='chain is broken and hanging'
+  photo-303001-brake-cable-cut.png: brake_cable_cut=False tyre_flat=False other='none'
+  photo-303308-flat-front.png: brake_cable_cut=False tyre_flat=False other='none'
+  photo-304508-no-saddle.png: brake_cable_cut=False tyre_flat=False other='Missing saddle'
+  tokens: prompt 7,338, output 203, thinking 0
+
+== 11. what this lab ran and billed
+  QUERY CREATE_MODEL: 2 jobs, billed 0 MiB, slot time 0 s
+  QUERY CREATE_TABLE_AS_SELECT: 5 jobs, billed 60 MiB, slot time 1,961 s
+  QUERY CREATE_VECTOR_INDEX: 1 jobs, billed 0 MiB, slot time 0 s
+  QUERY SCRIPT: 2 jobs, billed 40 MiB, slot time 10 s
+  QUERY SELECT: 16 jobs, billed 170 MiB, slot time 21 s
+  measured tokens, ai_generate: 300 calls, prompt 44,559, output 9,382, thinking 0
+  measured tokens, photos: 6 calls, prompt 7,338, output 203, thinking 0
+  AI.CLASSIFY, AI.IF, AI.SCORE, AI.AGG and the embeddings return no token counts; docs/spend.md estimates them from the characters sent
+
+== 12. clean up: dataset, connection, grants (and the listing that proves it)
+dataset nl_scratch_ch31 deleted (tables, the two remote models, the vector index)
+project grant removed
+bucket grant removed
+connection eu.nl-ch31-ai deleted (HTTP 200)
+connections in eu named nl-ch31: []
+datasets named nl_scratch_ch31: []
+project IAM bindings for the connection's account: 0
+bucket IAM bindings for the connection's account: 0
+kept on purpose: the 6 synthetic photos under gs://.../northlight/photos/dt=2026-12-14/ (part of the raw zone)
+ended 00:02:44 UTC

@@ -1,0 +1,83 @@
+
+== 1. a dataset: location, storage billing, a default table expiry, labels
+dataset nl_scratch_ch11: location EU, storage billing PHYSICAL, default table expiry 24 h, labels {'book': 'bigquery-in-production', 'app': 'northlight'}
+
+== 2. Northlight's docks: one table, most of BigQuery's types
+CREATE TABLE docks (GEOGRAPHY, RANGE, STRUCT, JSON, PRIMARY KEY): bytes_processed=84,344 bytes_billed=20,971,520 (20.0 MiB) slot_ms=4,072 elapsed_s=0.8 cache_hit=False
+docks: 800 rows; columns and types:
+  dock_id       INTEGER REQUIRED
+  name          STRING NULLABLE
+  zone_id       STRING NULLABLE
+  location      GEOGRAPHY NULLABLE
+  in_service    RANGE<DATE> NULLABLE
+  capacity      RECORD<docks INTEGER, bikes INTEGER, empty INTEGER> NULLABLE
+  terminal      STRING NULLABLE
+  source_extra  JSON NULLABLE
+  loaded_at     TIMESTAMP NULLABLE
+  table constraints: primary key ['dock_id']
+types_tour.sql: bytes_processed=87,197 bytes_billed=10,485,760 (10.0 MiB) slot_ms=34 elapsed_s=0.1 cache_hit=False
+  {'dock_id': 1, 'name': 'River Street , Clerkenwell', 'docks': 19, 'locked': 'false', 'temporary': False, 'installed_on': datetime.date(2010, 7, 12), 'removed_on': None, 'open_june_2022': True, 'lon': -0.10997, 'lat': 51.52916, 'wkt': 'POINT(-0.109970527 51.52916347)'}
+  {'dock_id': 14, 'name': 'Argyle Street, Kings Cross', 'docks': 45, 'locked': 'false', 'temporary': False, 'installed_on': datetime.date(2010, 7, 5), 'removed_on': None, 'open_june_2022': True, 'lon': -0.12394, 'lat': 51.52942, 'wkt': 'POINT(-0.123944399999999 51.529416)'}
+  {'dock_id': 191, 'name': 'Hyde Park Corner, Hyde Park', 'docks': 36, 'locked': 'false', 'temporary': False, 'installed_on': datetime.date(2010, 7, 17), 'removed_on': None, 'open_june_2022': True, 'lon': -0.15352, 'lat': 51.50312, 'wkt': 'POINT(-0.153520935 51.50311799)'}
+money and time types: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.0 cache_hit=True
+  {'float_equal': False, 'numeric_equal': True, 'ride': relativedelta(minutes=+23, seconds=+40), 'minutes_part': 23, 'json_field': 7, 'its_type': 'JSON'}
+  {'docks': 800, 'in_service_now': 797, 'outside_every_zone': 0}
+
+== 3. a view
+CREATE VIEW docks_in_service: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+SELECT from the view: bytes_processed=12,800 bytes_billed=10,485,760 (10.0 MiB) slot_ms=69 elapsed_s=0.2 cache_hit=False
+  797 docks in service; a view stores no rows: the query reads docks
+
+== 4. primary and foreign keys: declared, not enforced
+trips_june: June 2022 from the real history: bytes_processed=60,897,648 bytes_billed=61,865,984 (59.0 MiB) slot_ms=9,577 elapsed_s=1.1 cache_hit=False
+INSERT a second row for dock 14: bytes_processed=34,398 bytes_billed=10,485,760 (10.0 MiB) slot_ms=752 elapsed_s=0.7 cache_hit=False
+  docks: 801 rows, 800 distinct ids: the NOT ENFORCED primary key let it in
+trips joined to docks, with the duplicate: bytes_processed=10,156,016 bytes_billed=20,971,520 (20.0 MiB) slot_ms=198 elapsed_s=0.1 cache_hit=False
+  1,240,549 trips (a duplicate dock doubles its trips in a join)
+DELETE the duplicate: bytes_processed=110,415 bytes_billed=10,485,760 (10.0 MiB) slot_ms=1,133 elapsed_s=0.8 cache_hit=False
+  June 2022: 1,268,701 trips; 33,798 start at a station id that is not in docks
+the inner join, only trip columns used, before and after a NOT ENFORCED foreign key:
+  no foreign key               processed  19.4 MiB billed  20.0 MiB  slot_ms 488 / 587 / 603 (median 587)  elapsed median 0.1 s  stages 1
+ALTER TABLE ADD FOREIGN KEY: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+  foreign key declared         processed  19.4 MiB billed  20.0 MiB  slot_ms 414 / 532 / 499 (median 499)  elapsed median 0.1 s  stages 1
+  answer before: 1,234,903 trips, 12,167 bikes; after: 1,268,701 trips, 12,168 bikes
+  docks: docks.pk$ PRIMARY KEY enforced=NO
+  trips_june: trips_june.fk_start_dock FOREIGN KEY enforced=NO
+
+== 5. GPS points: flat, then one row per ride with its points inside
+generated 286,920 GPS points: 797 e-bikes and scooters (one per active dock), two 30-minute rides each, a point every 10 s (3 s)
+positions_flat: 286,920 rows loaded (load jobs are free)
+rides_nested.sql: CREATE TABLE ... ARRAY_AGG(STRUCT(...)): bytes_processed=19,724,400 bytes_billed=19,922,944 (19.0 MiB) slot_ms=9,642 elapsed_s=1.5 cache_hit=False
+  positions_flat   286,920 rows   18.8 MiB logical
+  rides_nested       1,594 rows   11.0 MiB logical
+  rides_nested.points: RECORD REPEATED of <ts TIMESTAMP, lat FLOAT, lon FLOAT, speed_kmh FLOAT, battery_pct INTEGER>
+ride length (ST_MAKELINE, ST_LENGTH) and lowest battery, three runs each, cache off:
+  flat: GROUP BY ride_id       processed  12.3 MiB billed  13.0 MiB  slot_ms 3,047 / 3,914 / 4,505 (median 3,914)  elapsed median 1.2 s  stages 3
+  nested: UNNEST(points)       processed   8.8 MiB billed  10.0 MiB  slot_ms 2,348 / 2,356 / 1,949 (median 2,348)  elapsed median 1.0 s  stages 1
+  flat answer:   [('304605-0800', 7.43, 34), ('304542-1730', 7.32, 43), ('304890-1730', 7.32, 73)]
+  nested answer: [('304605-0800', 7.43, 34), ('304542-1730', 7.32, 43), ('304890-1730', 7.32, 73)]
+reading inside the array: OFFSET and ORDINAL: bytes_processed=4,611,442 bytes_billed=10,485,760 (10.0 MiB) slot_ms=28 elapsed_s=0.1 cache_hit=False
+  {'ride_id': '304201-0800', 'n_points': 180, 'first_ts': datetime.datetime(2026, 12, 14, 8, 0, tzinfo=datetime.timezone.utc), 'last_battery': 81}
+  {'ride_id': '304201-1730', 'n_points': 180, 'first_ts': datetime.datetime(2026, 12, 14, 17, 30, tzinfo=datetime.timezone.utc), 'last_battery': 47}
+
+== 6. docks as points, zones as polygons
+zones_geo.sql: ST_CONTAINS, ST_AREA: bytes_processed=20,365,425 bytes_billed=31,457,280 (30.0 MiB) slot_ms=4,076 elapsed_s=0.3 cache_hit=False
+  z-08 Ivybridge                 4.1 km2   27 docks   70,193 rides  busiest: Albert Gate, Hyde Park
+  z-12 Millbank Wharf           2.53 km2   27 docks   65,874 rides  busiest: Hyde Park Corner, Hyde Park
+  z-21 Valewood                 2.99 km2   27 docks   63,097 rides  busiest: Hop Exchange, The Borough
+  z-13 Northlight Central       2.05 km2   27 docks   54,275 rides  busiest: Little Argyll Street, West End
+  z-07 Harrow Fields            2.23 km2   26 docks   52,254 rides  busiest: Exhibition Road, Knightsbridge
+docks within 400 m of dock 191 (ST_DWITHIN, ST_DISTANCE): bytes_processed=61,598 bytes_billed=10,485,760 (10.0 MiB) slot_ms=2,345 elapsed_s=0.2 cache_hit=False
+   222 Knightsbridge, Hyde Park                        133 m
+   207 Grosvenor Crescent, Belgravia                   198 m
+   213 Wellington Arch, Hyde Park                      277 m
+   733 Park Lane, Mayfair                              318 m
+   303 Albert Gate, Hyde Park                          342 m
+
+== 7. what this lab ran and billed
+  LOAD: 1 jobs, billed 0 bytes (0.0 MiB), slot time 0.00 slot-hours
+  QUERY: 31 jobs, billed 468,713,472 bytes (447.0 MiB), slot time 0.02 slot-hours
+
+== 8. clean up
+dataset nl_scratch_ch11 deleted
+datasets named nl_scratch_ch11*: []

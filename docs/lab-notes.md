@@ -557,6 +557,45 @@ Surprises:
 - A BigQuery managed Iceberg table writes in seconds but is read like an external table: about 60 times the bytes
   of the native table for the same answer.
 
+## Chapter 11: tables, types and nested data
+
+What ran (`labs/ch11/run.sh`, recorded 2026-12-18, ended 02:29 UTC): a scratch dataset with a default table expiry;
+Northlight's docks as one table using GEOGRAPHY, RANGE, STRUCT and JSON (`docks.sql`, read back by
+`types_tour.sql`); a view; primary and foreign keys that are not enforced; 286,920 generated GPS points flat and
+nested; docks as points and zones as polygons (`zones_geo.sql`).
+
+Measured:
+- Dataset options read back: location `EU`, storage billing `PHYSICAL`, default table expiry 24 h, labels.
+- `docks` (800 rows: the London stations, 797 still in service): `dock_id INTEGER REQUIRED`, `location GEOGRAPHY`,
+  `in_service RANGE<DATE>` (installed to removed, open end while in service), `capacity RECORD<docks, bikes, empty>`,
+  `source_extra JSON`, primary key `['dock_id']`. Every dock falls inside exactly one zone (0 outside).
+- Reading the types back (`types_tour.sql`): `capacity.docks`, `JSON_VALUE(source_extra, '$.locked')` gives the
+  STRING `'false'`, `BOOL(source_extra.temporary)` gives `False`, `RANGE_END` is NULL for a dock in service,
+  `RANGE_CONTAINS(in_service, DATE '2022-06-15')` TRUE; dock 191 is `POINT(-0.153520935 51.50311799)`.
+- `0.1 + 0.2 = 0.3` is FALSE in FLOAT64 and TRUE in NUMERIC; `INTERVAL 1420 SECOND` comes back as 23 min 40 s;
+  `JSON '{"gears": 7}'.gears` has `TYPEOF` JSON (convert it before arithmetic).
+- **A primary key that is not enforced lets a duplicate in:** an INSERT of a second dock 14 succeeded (801 rows, 800
+  ids), and a join of June 2022 trips to docks then counted dock 14's 5,646 trips twice (1,240,549 instead of
+  1,234,903).
+- **A foreign key that is not enforced changes answers:** June 2022 has 1,268,701 trips, of which 33,798 start at a
+  station id that is not in `docks`. The inner join `trips JOIN docks` using only trip columns returned 1,234,903
+  trips and 12,167 bikes without a foreign key, and **1,268,701 trips and 12,168 bikes after `ALTER TABLE ... ADD
+  CONSTRAINT ... FOREIGN KEY ... NOT ENFORCED`**: the optimiser trusted the key and dropped the join, so the trips
+  with no dock came back. Bytes (19.4 MiB processed) and stage count (1) were the same before and after; slot-ms
+  medians 587 and 499. `INFORMATION_SCHEMA.TABLE_CONSTRAINTS` lists both with `enforced = NO`.
+- **Flat against nested GPS points** (797 generated e-bikes and scooters, two 30-minute rides each, a point every
+  10 s): `positions_flat` 286,920 rows, 18.8 MiB logical; `rides_nested` 1,594 rows (one per ride, `points` an ARRAY
+  of 180 STRUCTs), **11.0 MiB logical**. Ride length (`ST_MAKELINE`, `ST_LENGTH`) and lowest battery, three runs
+  each: flat processed 12.3 MiB, billed 13 MiB, slot-ms median 3,914, 3 stages; nested processed 8.8 MiB, billed
+  10 MiB, slot-ms median 2,348, 1 stage. Same answer (longest ride 7.43 km). In a trial run the two answers differed
+  only in the order of a tie (two rides of 7.32 km): the queries now break ties by `ride_id`.
+- Docks as points, zones as polygons (`zones_geo.sql`, `ST_CONTAINS`, `ST_AREA`) with June 2022 rides: the busiest
+  zone z-08 Ivybridge, 4.1 km2, 27 docks, 70,193 rides; billed 30 MiB (three tables referenced, 10 MiB each at
+  least). Docks within 400 m of dock 191 (`ST_DWITHIN`, `ST_DISTANCE`): five, the nearest 133 m.
+- Whole lab: 31 query jobs billed 447 MiB, one load job billed 0.
+
+Exact errors: none in the recorded run.
+
 ## Chapter 17: editions, slots and reservations
 
 What ran (`labs/ch17/run.sh`, recorded 2026-12-18 01:41 to 01:51 UTC after three trial runs): three heavy queries

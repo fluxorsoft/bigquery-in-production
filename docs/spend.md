@@ -180,3 +180,5 @@ names it, proven by the listing at the end of each recorded `run.out.txt`.
 | ch09 | Service account `nl-ch09-analyst`, its project grant and Token Creator for the person running the lab | | 02:13 (first) | 02:33 (each run) | 0 |
 | ch09 | Scratch files under `scratch/nl-ch09/` in the raw bucket (per-day export, Delta Lake) | 1.18 GiB for up to 10 minutes | 02:05 (first) | 02:33 (each run) | under 0.0001 |
 | ch09 | Queries (trial steps and the recorded run), as the person running the lab and as the analyst | 26.48 GiB and 3.73 GiB billed | 02:04 | | 0 (free 1 TiB; USD 0.18 if the free tier were used up) |
+| ch11 | Dataset `nl_scratch_ch11` (docks, view, June 2022 trips, flat and nested GPS points; three runs) | under 100 MiB | 02:21 (first) | 02:30 (each run) | 0 |
+| ch11 | Queries and one load a run (three runs) | 1.31 GiB billed in all | 02:21 | | 0 (free 1 TiB) |

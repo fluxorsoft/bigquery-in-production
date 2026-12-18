@@ -1,0 +1,69 @@
+started 2026-12-18 02:48:09 UTC
+
+== 1. one trip: a pay-as-you-go e-bike at 8 am on the last generated day
+pick one trip: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+rental 201303334: ebike 304696, rider r-007540 (pseudonymous, pay as you go)
+  unlocked 2026-12-14 08:06:53 UTC at dock 54 (Golden Lane, Barbican), zone z-23 Yarrow Green
+  returned 08:18:54 at dock 256 (Houghton Street, Strand), zone z-17; 721 s, 360 pence
+
+== 2. the payment: the partner's nightly file in the raw bucket, and its row
+raw file gs://<bucket>/northlight/payments/dt=2026-12-14/payments_20261214.csv: 541,786 bytes, uploaded 2026-12-17 23:10 UTC
+its row in payments_raw (one partition read): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+  p-201303334: 360 GBP by card, captured at 08:19:00, file day 2026-12-14
+  matches the trip's price: reconciled
+
+== 3. the dock: the status stream and the empty-dock rule
+the start dock in the dock status stream: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+  dock 54: 12 readings from 2026-12-17 23:26:52 to 23:27:47 UTC, fewest bikes 6; readings that would raise the empty-dock alert: 0
+the same rule for the whole zone: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+  zone z-23: 27 docks streamed, 10 readings at one bike or none
+  live, this rule ran as a continuous query sending each reading to Pub/Sub (labs/ch24/run.out.txt: median 3.5 s from row to alert in steady state)
+
+== 4. the van: the rebalancing jobs to that dock
+the vans' jobs to the start dock that day: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+  j-20261214-0075: van v-10 (depot z-01) brought 14 bikes from dock 203, 07:34 to 07:42 UTC
+
+== 5. the council: what the clean room would let it see of that morning
+flows out of the trip's zone that day (owner's view): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+  25 destination zones in the owner's view; 0 would pass the clean room's threshold of 50 distinct bikes (labs/ch28)
+  busiest flows in the owner's view: z-24 46 trips 46 bikes, z-23 39 trips 39 bikes, z-22 38 trips 38 bikes
+  the trip's own flow z-23 to z-17: 18 bikes: held back by the threshold
+
+== 6. the morning numbers for the trip's zone
+the zone's morning, trips per hour: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.2 cache_hit=True
+  06:00 7  07:00 27  08:00 44  09:00 18  10:00 16
+
+== 7. a bad day: a runaway query, a broken nightly run, a dropped table
+a. a runaway query: SELECT * over the whole history, with the lab's guard of 1 GiB
+  dry run: would bill 9.57 GiB
+  REFUSED InternalServerError: Query exceeded limit for bytes billed: 1073741824. 10276044800 or higher required.; reason: bytesBilledLimitExceeded, message: Query exceeded limit for bytes billed: 1073741824. 1
+b. a broken nightly run: the payments feed renamed a column
+  the nightly MERGE FAILED: BadRequest: Unrecognized name: amount_pence at [2:38]
+  the runbook's failed-jobs check: bytes_processed=22,042 bytes_billed=20,971,520 (20.0 MiB) slot_ms=587 elapsed_s=0.5 cache_hit=False
+  found in JOBS: reason invalidQuery: Unrecognized name: amount_pence at [2:38]
+  fixed and rerun: bytes_processed=155,474 bytes_billed=20,971,520 (20.0 MiB) slot_ms=1,169 elapsed_s=0.8 cache_hit=False
+  1 row merged
+c. a dropped table: the day's revenue table is dropped by mistake
+  back with a time travel copy in 2.4 s: [('2026-12-14', 1544835)]
+
+== 8. the day-two runbook and the month's bill
+1. freshness: the newest data in each feed: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+   dock_status    newest 2026-12-17 23:27
+   payments_raw   newest 2026-12-14
+   trips          newest 2026-12-14 23:59
+2. the last 24 hours in the whole project: failed jobs, bytes billed, the biggest query: bytes_processed=409,924 bytes_billed=20,971,520 (20.0 MiB) slot_ms=599 elapsed_s=0.4 cache_hit=False
+   2,131 jobs, 262 failed, 236.86 GiB billed, biggest single query 9.57 GiB
+3. the month's query bill so far (the whole project): bytes_processed=413,648 bytes_billed=20,971,520 (20.0 MiB) slot_ms=802 elapsed_s=0.6 cache_hit=False
+   237.13 GiB = 0.232 TiB of the free 1 TiB; USD 1.45 at list price
+4. storage: 1.08 GiB physical in BigQuery (free up to 10 GiB), 1.81 GiB in the raw bucket (USD 0.036 a month)
+5. nothing paid left running: reservations in EU []
+   assignments in EU []
+   running BigQuery jobs in the project: 0
+
+== 9. what this lab ran and billed
+  19 jobs (2 failed on purpose), billed 100.0 MiB: USD 0.0006 at list price, 0 inside the free 1 TiB
+
+== 10. clean up: the scratch dataset (and the listing that proves it)
+dataset nl_scratch_ch33 deleted
+datasets named nl_scratch_ch33: []
+ended 02:49:25 UTC

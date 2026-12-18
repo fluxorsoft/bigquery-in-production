@@ -1377,6 +1377,44 @@ Measured (recorded run):
   for CREATE MODEL and AI.FORECAST on demand was not looked up here: the jobs show only bytes billed (the outline's
   "ML pricing UNCONFIRMED" stays open); the billing export will show any separate SKU.
 
+## Chapter 33: Northlight end to end
+
+What ran (`labs/ch33/run.sh`, recorded 2026-12-18 02:48 to 02:49:25 UTC): one generated trip followed through what the
+earlier labs keep (the base datasets and the raw bucket): a pay-as-you-go e-bike unlocked at 8 am on the last generated
+day, 2026-12-14, whose dock is in the dock status stream and got a van that day. Then a bad day and the runbook checks.
+Scratch dataset `nl_scratch_ch33`.
+
+Measured (recorded run):
+- **The trip: rental 201303334, e-bike 304696, rider r-007540, unlocked 08:06:53 UTC at dock 54 (Golden Lane,
+  Barbican), zone z-23 Yarrow Green; returned 08:18:54 at dock 256 (Houghton Street, Strand), zone z-17; 721 s, 360
+  pence.**
+- The payment: the partner's file `payments_20261214.csv`, 541,786 bytes; its row `p-201303334`, 360 GBP by card,
+  captured 08:19:00: reconciled with the trip's price. One partition read (10 MiB billed, the minimum).
+- The dock: 12 readings in the stream (written by the chapter 6 lab on 2026-12-17, not on the trip's day), fewest
+  bikes 6, no reading that would raise the empty-dock alert; zone z-23: 27 docks streamed, 10 readings at one bike or
+  none.
+- The van: job `j-20261214-0075`, van v-10 (depot z-01) brought 14 bikes to dock 54 from dock 203, 07:34 to 07:42 UTC,
+  half an hour before the trip.
+- The council: 25 destination zones from z-23 that day in the owner's view, **none with 50 distinct bikes** (busiest
+  z-24 46 trips); the trip's own flow z-23 to z-17 had 18 bikes and would be held back by the clean room's threshold.
+  One zone on one day is below the threshold; the council's view only works over a month (chapter 28).
+- The zone's morning: 06:00 7, 07:00 27, 08:00 44, 09:00 18, 10:00 16 trips.
+- Bad day: a runaway `SELECT *` over the history (dry run 9.57 GiB) refused by `maximum_bytes_billed` 1 GiB: "Query
+  exceeded limit for bytes billed: 1073741824. 10276044800 or higher required." (the client raised it as
+  `InternalServerError`, reason `bytesBilledLimitExceeded`). A nightly MERGE broken by a renamed column failed with
+  "Unrecognized name: amount_pence at [2:38]", was found by the runbook's query on `JOBS_BY_USER`, fixed and rerun (1
+  row merged). A dropped table brought back by a time travel copy in 2.4 s.
+- **Trial finding: the first time travel copy brought back an empty table.** The lab took "before the drop" from the
+  laptop's clock, a few seconds behind BigQuery's, so the snapshot was from before the MERGE. Taking the moment from the
+  MERGE job's own end time fixed it. Worth a "What can go wrong" in chapter 29.
+- Runbook: freshness (dock_status 2026-12-17 23:27, payments_raw 2026-12-14, trips 2026-12-14 23:59); **the whole
+  project's last 24 hours: 2,131 jobs, 262 failed, 236.86 GiB billed, biggest single query 9.57 GiB; the month so far
+  237.13 GiB = 0.232 TiB of the free 1 TiB (USD 1.45 at list price without the free tier)**; storage 1.08 GiB physical
+  in BigQuery, 1.81 GiB in the raw bucket (USD 0.036 a month); no reservations or assignments in `EU`, no running jobs.
+  These whole-project figures include every lab run that day.
+- The lab: 19 jobs (2 failed on purpose), 300 MiB billed (USD 0.0018 at list price, 0 inside the free tier). Several
+  repeat queries in the recorded run were cache hits (0 bytes).
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

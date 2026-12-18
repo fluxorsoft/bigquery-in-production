@@ -250,3 +250,10 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 |---|---|---|---|---|
 | Dataset `nl_scratch_ch30` (series, ARIMA_PLUS model, forecasts) | small | 02:36 | 02:37 | 0 |
 | Queries, one CREATE MODEL (11 MiB) and AI.FORECAST / AI.DETECT_ANOMALIES | 187 MiB billed | 02:36 | | 0 (free tier; any separate BigQuery ML SKU to be read from the billing export) |
+
+### Chapter 33: end to end
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Dataset `nl_scratch_ch33` (the broken nightly run, the dropped table) | small | 02:48 | 02:49 | 0 |
+| Queries (19 jobs, 2 failed on purpose) | 300 MiB billed | 02:48 | | 0 (USD 0.0018 at list price) |

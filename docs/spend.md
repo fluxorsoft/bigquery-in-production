@@ -279,3 +279,12 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Service account `nl-ch19-meta` (Metadata Viewer and Job User on the project; three runs) | | 03:20 (first) | 03:29 (each run) | 0 |
 | Alert policy `nl-ch19-bytes-billed` (Cloud Monitoring, no notification channel) | | 03:29 | 03:29 | 0 |
 | Queries on `INFORMATION_SCHEMA` and the billing export (recorded run) | 211 MiB billed | 03:26 | | 0 (USD 0.0013 at list price) |
+
+### Chapter 21: scheduling and orchestration
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Service account `nl-ch21-runner` and its grants; Dataform repository `nl-ch21-repo` (europe-west4) with release and workflow configurations; datasets `nl_scratch_ch21_*` (five runs) | small | about 02:40 (first) | 03:52 (each run) | 0 |
+| Scheduled query `nl-ch21 daily trips` (eu), one manual run a run | | 02:43 (first) | 03:52 (each run) | 0 |
+| Workflow `nl-ch21-nightly` (europe-west4) and Cloud Scheduler job `nl-ch21-nightly-0500`, one forced run a run | a few dozen workflow steps a run | 02:43 (first) | 03:52 (each run) | 0 (free tiers) |
+| Queries by the runner and the lab (recorded run) | 530 MiB billed by the runner, plus a few small lab queries | 03:46 | | 0 |

@@ -1,0 +1,86 @@
+started 2026-12-18 03:46:04 UTC
+
+== 1. the runner account, its grants, the datasets and a Dataform repository with elt/dataform
+service account nl-ch21-runner: created
+  BigQuery Job User on the project: granted
+  WRITER on nl_scratch_ch21_dataform: granted
+  WRITER on nl_scratch_ch21_dataform_assertions: granted
+  WRITER on nl_scratch_ch21_sched: granted
+  READER on northlight: granted
+  READER on northlight_landing: granted
+  Token Creator on the runner for the Dataform service agent: granted
+  roles/iam.serviceAccountUser on the runner for the runner itself: granted
+  roles/iam.serviceAccountTokenCreator on the runner for the Data Transfer Service agent: granted
+  Workflows service agent: present
+  roles/iam.serviceAccountTokenCreator on the runner for the Workflows service agent: granted
+  Workflows Invoker on the project: granted
+repository nl-ch21-repo in europe-west4 (no git remote): HTTP 200
+workspace dev: HTTP 200
+  8 files from elt/dataform written to the workspace
+  installNpmPackages: HTTP 200
+  Dataform Editor on the repository only, for the runner: HTTP 200
+waiting 120 s for the grants to apply
+
+== 2. a scheduled query: every day at 04:30 UTC, run once now
+scheduled query 'nl-ch21 daily trips': schedule 'every day 04:30' (UTC), next run 2026-12-18T03:49:00Z, runs as nl-ch21-runner
+  run now (startManualTransferRuns): requested
+  run SUCCEEDED 76 s after the request
+    log INFO: Job scheduled_query_6b267e0b-0000-2f6d-b947-089e082fb174 (table ) started.
+    log INFO: Starting to process the query job with no parameters.
+    log INFO: Dispatched run to data source with id 23854191867894646
+  nl_scratch_ch21_sched.daily_trips: 14 days, 150,858 trips, loaded 03:49:29 UTC
+
+== 3. Dataform's own scheduler: a release configuration and a workflow configuration
+release configuration 'nightly' with a schedule (compile main every day at 04:00 London time): HTTP 400 {"code": 400, "message": "Automatic release is not supported in first-party repositories that enabled strictActAsChecks.", "status": "INVALID_ARGUMENT"}
+release configuration 'nightly' without a schedule: HTTP 200
+  commit the workspace: HTTP 200
+  push it to main: HTTP 200
+  compile the release now (main in a repository with no git remote): HTTP 200
+  the release now points at that compilation: HTTP 200
+  compilation errors: 0
+workflow configuration 'nightly-marts' (run the release at 04:30 London time): HTTP 200
+  read back: cron '30 4 * * *' Europe/London, runs as nl-ch21-runner
+
+== 4. Workflows: the nightly run as a workflow in europe-west4
+workflow nl-ch21-nightly in europe-west4: ACTIVE, revision 000001-ee5, deployed in 3 s, runs as nl-ch21-runner
+
+== 5. Cloud Scheduler starts the workflow at 05:00 London time; forced to run now
+Cloud Scheduler job nl-ch21-nightly-0500: schedule '0 5 * * *' Europe/London, state ENABLED, next 2026-12-18T05:00:00Z
+  forced to run now (jobs.run): HTTP 200
+  workflow execution SUCCEEDED: started 03:51:10, ended 03:51:33 UTC (33 s after jobs.run)
+  result: Dataform FAILED, morning plan job done, 23.698397397994995 s inside the workflow
+  scheduler job after the run: last attempt 03:51:09 UTC, status OK
+  the morning plan for the vans: 20 docks short of bikes on 2026-12-14; first three:
+    z-00 dock 607: net -37, bring 37
+    z-17 dock 842: net -35, bring 35
+    z-29 dock 787: net -35, bring 35
+
+== 6. what the run used
+execution a1b54436...: SUCCEEDED, duration 23.747341528s, status {"currentSteps": [{"routine": "main", "step": "finish"}]}
+  runner jobs ASSERT                     9 (1 failed), billed 80.0 MiB
+  runner jobs CREATE_TABLE               2 (0 failed), billed 0.0 MiB
+  runner jobs CREATE_TABLE_AS_SELECT     5 (0 failed), billed 100.0 MiB
+  runner jobs CREATE_VIEW               10 (0 failed), billed 0.0 MiB
+  runner jobs MERGE                      2 (0 failed), billed 40.0 MiB
+  runner jobs SCRIPT                    30 (15 failed), billed 260.0 MiB
+  runner jobs SELECT                    19 (0 failed), billed 50.0 MiB
+  Workflows: 5,000 internal steps a month free; Cloud Scheduler: 3 jobs a month free per billing account; the Data Transfer Service and Dataform charge nothing beyond the BigQuery jobs they run
+
+== 7. not run here: BigQuery pipelines and scheduled notebooks (console), Managed Service for Apache Airflow (cost)
+  see docs/lab-notes.md, chapter 21
+
+== 8. clean up: everything the lab made (and the listing that proves it)
+scheduled query 'nl-ch21 daily trips' deleted (HTTP 200)
+scheduler job nl-ch21-nightly-0500 deleted (HTTP 200)
+workflow nl-ch21-nightly deleted (HTTP 200)
+Dataform workspace deleted (HTTP 200), repository nl-ch21-repo deleted (HTTP 200)
+runner nl-ch21-runner: READER on the sources removed, Job User removed, account deleted
+datasets nl_scratch_ch21_dataform, nl_scratch_ch21_dataform_assertions, nl_scratch_ch21_sched deleted
+datasets named nl_scratch_ch21*: []
+scheduled queries in eu: []
+workflows in europe-west4: []
+scheduler jobs in europe-west4: []
+Dataform repositories in europe-west4: []
+service accounts named nl-ch21-runner: []
+project IAM bindings naming nl-ch21-runner: 0
+ended 03:52:29 UTC

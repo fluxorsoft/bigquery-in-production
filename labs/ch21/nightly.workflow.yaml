@@ -1,0 +1,72 @@
+# Northlight's nightly run as a Workflows definition (europe-west4): compile the Dataform project, run it as the
+# runner account, wait for it, then build the morning rebalancing plan with one BigQuery job. Cloud Scheduler
+# starts it every morning at 05:00 London time. __RUNNER__ and __DATASET__ are filled in by labs/ch21.
+main:
+  params: [args]
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - repo: ${"projects/" + project + "/locations/europe-west4/repositories/nl-ch21-repo"}
+          - until_day: ${default(map.get(args, "until_day"), "2026-12-14")}
+          - started: ${sys.now()}
+    - compile:
+        call: http.post
+        args:
+          url: ${"https://dataform.googleapis.com/v1/" + repo + "/compilationResults"}
+          auth:
+            type: OAuth2
+          body:
+            workspace: ${repo + "/workspaces/dev"}
+            codeCompilationConfig:
+              defaultDatabase: ${project}
+              defaultSchema: __DATASET__
+              assertionSchema: __DATASET___assertions
+              vars:
+                until_day: ${until_day}
+        result: compiled
+    - invoke:
+        call: http.post
+        args:
+          url: ${"https://dataform.googleapis.com/v1/" + repo + "/workflowInvocations"}
+          auth:
+            type: OAuth2
+          body:
+            compilationResult: ${compiled.body.name}
+            invocationConfig:
+              serviceAccount: __RUNNER__
+        result: invocation
+    - wait:
+        call: sys.sleep
+        args:
+          seconds: 10
+    - check:
+        call: http.get
+        args:
+          url: ${"https://dataform.googleapis.com/v1/" + invocation.body.name}
+          auth:
+            type: OAuth2
+        result: status
+    - still_running:
+        switch:
+          - condition: ${status.body.state == "RUNNING"}
+            next: wait
+    - morning_plan:
+        call: googleapis.bigquery.v2.jobs.query
+        args:
+          projectId: ${project}
+          body:
+            useLegacySql: false
+            location: EU
+            timeoutMs: 60000
+            labels:
+              lab: ch21
+              step: morning-plan
+            query: ${"CREATE OR REPLACE TABLE `" + project + ".__DATASET__.morning_plan` AS SELECT zone_id, dock_id, net, -net AS bikes_to_bring FROM `" + project + ".__DATASET__.dock_balance` WHERE day = DATE '" + until_day + "' AND net <= -8 ORDER BY net LIMIT 20"}
+        result: plan
+    - finish:
+        return:
+          dataform_state: ${status.body.state}
+          dataform_invocation: ${invocation.body.name}
+          plan_job: ${plan.jobReference.jobId}
+          seconds: ${sys.now() - started}

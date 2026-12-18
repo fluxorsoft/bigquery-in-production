@@ -1562,6 +1562,47 @@ Measured (recorded run):
   1.81 GiB, USD 0.036 a month. Steady bill at Northlight's lab size: about USD 0.04 a month.
 - The lab: 18 jobs labelled ch19, 211 MiB billed (USD 0.0013 at list price).
 
+## Chapter 21: scheduling and orchestration
+
+What ran (`labs/ch21/run.sh`, recorded 2026-12-18 03:46:04 to 03:52:29 UTC, the fifth run; the trials are below): one
+runner account `nl-ch21-runner` (Job User, WRITER on the lab's datasets, READER on the sources) and three ways to run
+Northlight's nightly work, each run once now, read back and deleted: a scheduled query (Data Transfer Service, `EU`)
+run as the runner; a Dataform release configuration and workflow configuration (the chapter 20 project, repository in
+europe-west4); a Workflows workflow in europe-west4 that compiles and runs the Dataform project and then builds the
+morning rebalancing plan with one BigQuery job, started by a Cloud Scheduler job at 05:00 London time. Not run:
+BigQuery pipelines and scheduled notebooks (console only) and Managed Service for Apache Airflow (cost; the outline's
+optional run).
+
+Measured (recorded run):
+- **Scheduled query** (`CREATE TABLE IF NOT EXISTS` plus a `MERGE` of trips and revenue per day), schedule `every day
+  04:30` (UTC), created with `serviceAccountName` = the runner: read back with its next run at 03:49, three minutes
+  after creation, not 04:30 (a new config runs soon after it is made). A manual run (`startManualTransferRuns`):
+  **SUCCEEDED 76 s after the request**; `daily_trips` had 14 days, 150,858 trips. Through REST the manual run first
+  answered HTTP 404 seconds after the config was made; the Python client (as in chapter 5) worked. A transfer config
+  body with `labels` is refused: `Unknown name "labels" at 'transfer_config'`.
+- **Dataform's own scheduler:** a release configuration with a `cronSchedule` is refused in a repository with strict
+  act-as checks: `Automatic release is not supported in first-party repositories that enabled strictActAsChecks.`
+  Without the schedule it is accepted, but compiling it failed until the workspace was committed and pushed (`The git
+  reference 'main' could not be resolved. This could mean it does not exist in your repository.`: a repository with no
+  git remote has no `main` until then); after commit and push: compiled with 0 errors and set as the release's
+  compilation. The workflow configuration (run the release at 04:30 London time as the runner) was accepted and read
+  back. So with strict act-as, the release must be compiled by something else (Workflows, a CI job), and only the
+  invocation is scheduled by Dataform.
+- **Workflows:** deployed ACTIVE in 3 s. **Cloud Scheduler** job `0 5 * * *` Europe/London (next run 05:00Z, GMT in
+  December), OAuth token as the runner. Forced to run now (`jobs.run`): the execution SUCCEEDED, started 03:51:10, 33
+  s after `jobs.run`, **23.7 s inside the workflow** (compile, invoke, poll every 10 s, morning plan). The Dataform
+  invocation reports FAILED because of the assertion that fails on purpose (chapter 20); the workflow carries on and
+  builds the plan: **20 docks short of bikes on 2026-12-14** (first z-00 dock 607, net -37).
+- Runner jobs: 77 in all; 15 of 30 SCRIPT jobs failed with the harmless dataset-create refusal (chapter 20), 1 ASSERT
+  failed on purpose; 530 MiB billed. Workflows (5,000 internal steps a month free), Cloud Scheduler (3 jobs a month
+  free per billing account), Data Transfer Service and Dataform: no charge beyond the BigQuery jobs.
+- **Trial findings:** (1) the first Workflows execution failed at once: `{"message":"IAM permission denied for service
+  account SERVICE_ACCOUNT[...]. ","tags":["AuthError"]}`; it worked after the Workflows service agent got Token Creator
+  on the runner account. (2) In one run (03:29), `jobs.run` answered HTTP 200 and **no execution started within 10
+  minutes**; the next run worked in 33 s. The lab now polls 5 minutes, prints what the scheduler job reports, forces it
+  once more and then starts the execution directly. (3) A shared project IAM policy can clash under concurrent edits
+  (`... ETag ... did not match the current policy's ETag`): the lab retries the binding.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

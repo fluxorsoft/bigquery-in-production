@@ -1127,6 +1127,65 @@ Surprises and exact errors (one per failed run):
   empty each time). A continuous query that never ran on slots costs nothing: the timeline shows 0 slots for the
   failed attempts.
 
+## Chapter 18: storage cost and the data lifecycle
+
+What ran (`labs/ch18/run.sh`, recorded 2026-12-18 02:09:10 to 02:35:54 UTC after one trial run at 01:58 that stopped
+when the script was edited under it): storage numbers for every Northlight table from `tables.get`; a dataset's
+billing model switched and switched back; the region-level storage views tried as the owner and as a service account
+(`nl-ch18-meta`, BigQuery Metadata Viewer and Job User on the project, used by impersonation), then turned on;
+time travel on a June 2022 copy (1,268,701 rows); partition, table and dataset expiry; a snapshot of the whole real
+history and a clone. Scratch datasets `nl_scratch_ch18` and `nl_scratch_ch18_logical`, deleted at the end.
+
+Measured:
+- **Northlight's 13 tables, `tables.get`:** 9.60 GiB logical, **1.08 GiB physical, 8.9 to 1**; `trips_history` 9.57 GiB
+  against 1.07 GiB (9.0 to 1). Nothing is long-term yet. A month under logical billing: USD 0.192 before the free
+  10 GiB (96% of it used); under physical billing USD 0.048 (11% used); both USD 0 inside the free tier. Small
+  tables compress badly or not at all (`vans` 0.1, `weather` 0.2, `zones` 0.6 to 1: fixed overhead); `dock_status`
+  compresses 25.9 to 1.
+- `trips_history` was last modified 2026-12-18 00:37 UTC (a metadata change by another lab), so its partitions turn
+  long-term no earlier than 2027-03-18; its physical price then halves (USD 0.0469 to 0.0235 a month).
+- **Switching back within 14 days is refused:** LOGICAL to PHYSICAL ran (0.9 s); PHYSICAL back to LOGICAL:
+  `Change of storage billing model is not allowed since the previous switch happened less than 336 hours ago.`
+- **Storage views, the cause found.** As the owner, `region-eu.INFORMATION_SCHEMA.TABLE_STORAGE` and
+  `TABLE_STORAGE_BY_PROJECT` are refused with the misleading `Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE:
+  User does not have permission to query table ..., or perhaps it does not exist.` The same query as a service
+  account with Metadata Viewer gives the real reason: `INFORMATION_SCHEMA.TABLE_STORAGE hasn't been enabled for
+  project your-project-id. Consider using one of the following SQL statements to enable data collection: ALTER
+  PROJECT `your-project-id` SET OPTIONS (`region-eu.enable_info_schema_storage` = TRUE)`. The lab ran that
+  statement (5.1 s; `INFORMATION_SCHEMA.PROJECT_OPTIONS` showed no storage option before). For the next 619 s (polled
+  every 20 s) the owner was still refused, now with `User does not have the required permissions
+  ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the pro...` (the lab cut the message at 200
+  characters). Chapter 19 tries again later and as a service account. **The project option stays on** (it is the
+  project setting the chapter teaches; it costs nothing measured here).
+- Dataset-level `INFORMATION_SCHEMA.PARTITIONS` works (10 MiB billed, the minimum): 2,916 partitions, all `ACTIVE`.
+- **Time travel:** CTAS of June 2022 149.0 MiB billed; DELETE of station 191 removed 11,527 rows (149.0 MiB billed:
+  a DML statement on a clustered table still read every partition of the month); UPDATE of one day 46,829 rows (10
+  MiB). `FOR SYSTEM_TIME AS OF` the noted time returned 1,268,701 rows, **0 bytes billed**; restoring with CTAS
+  `... FOR SYSTEM_TIME AS OF` took 2.4 s (149.0 MiB billed).
+- Edges, exact: reading the public `cycle_stations` 8 days ago: `Invalid time travel timestamp 1796869345431 for
+  table bigquery-public-data:london_bicycles.cycle_stations@1796869345431. Cannot read before 1796955745478` (7 days
+  exactly). Before a table existed, in the trial run: `Invalid time travel timestamp ... Cannot read before
+  <creation time>`; in the recorded run the scratch dataset itself had been deleted and recreated, so the error was
+  `Not found: Dataset your-project-id:nl_scratch_ch18 was not found in location EU`.
+- `max_time_travel_hours = 48` accepted (39.0 s in the recorded run, 0.6 s in the trial); `36` refused: `Invalid
+  max_time_travel_hours: The provided value "36" is outside the allowed range. Please use a value between "48" and
+  "168", in multiples of 24.`
+- **Partition expiry acts at once for queries:** 120 daily partitions (12,000 rows); 2 s after `partition_expiration_days
+  = 90` the table showed 91 days, 9,100 rows, first day 2026-09-19, and `INFORMATION_SCHEMA.PARTITIONS` listed 91
+  partitions. Same 63 s later. Northlight's `dock_status` and `vehicle_positions` carry 90 days (chapter 6).
+- Table expiry set to an hour; `default_table_expiration_days = 1` on the dataset applies only to tables made after
+  it (24 hours after creation); an existing table kept `expires None`.
+- **A snapshot of all 83,434,866 rows took 45.0 s** (44.3 s in the job, 47.1 s in the trial), 0 bytes billed. A clone
+  of the June table took 1.0 s. DELETE on the snapshot: `Table your-project-id:nl_scratch_ch18.trips_history_snap is a
+  snapshot, and snapshots are immutable.`
+- **Physical sizes arrive late:** right after the step, every new table showed no physical size; 10 minutes later
+  (polled every minute): the snapshot reports 1.07 GiB physical in `tables.get` (the full base, although nothing in the
+  base had changed: the docs say a snapshot is billed only for data no longer in its base; the API figure is not
+  the bill); the clone with 264,623 rows deleted reports 30.1 MiB physical and 16.8 MiB of time travel; the June
+  table after DELETE and UPDATE 32.0 MiB physical plus 16.1 MiB time travel. The spike saw physical sizes appear
+  after about 20 minutes.
+- Lab total: 676 MiB billed (free tier).
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

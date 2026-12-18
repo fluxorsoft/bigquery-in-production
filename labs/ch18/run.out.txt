@@ -1,0 +1,146 @@
+started 2026-12-18 02:09:10 UTC
+
+== 1. the two storage billing models (EU list prices)
+EU multi-region, USD per GiB-month (list prices, Cloud Billing Catalog, read 2026-12-17):
+  logical billing:  active 0.02, long-term 0.01 (time travel and fail-safe not billed)
+  physical billing: active 0.044, long-term 0.022 (compressed bytes; time travel and fail-safe bytes billed at the active rate)
+  the first 10 GiB a month are free (either model); a table or partition not modified for 90 days moves to the long-term rate by itself
+
+== 2. Northlight's tables under each model, from tables.get
+dataset northlight: storage_billing_model PHYSICAL, default time travel 168 hours
+dataset northlight_landing: storage_billing_model PHYSICAL, default time travel 168 hours
+table (tables.get)                          logical      physical  ratio  time travel  fail-safe
+  northlight.stations                           0.1 MiB     0.0 MiB    2.7     0.0 MiB    0.0 MiB
+  northlight.trips                             22.5 MiB     8.4 MiB    2.7     4.2 MiB    0.0 MiB
+  northlight.trips_history                     9.57 GiB    1.07 GiB    9.0     0.0 MiB    0.0 MiB
+  northlight.vans                               0.0 MiB     0.0 MiB    0.1     0.0 MiB    0.0 MiB
+  northlight.vehicles                           0.2 MiB     0.0 MiB    3.9     0.0 MiB    0.0 MiB
+  northlight.zones                              0.0 MiB     0.0 MiB    0.6     0.0 MiB    0.0 MiB
+  northlight_landing.dock_status                0.5 MiB     0.0 MiB   25.9     0.0 MiB    0.0 MiB
+  northlight_landing.feedback                   0.2 MiB     0.2 MiB    1.1     0.1 MiB    0.0 MiB
+  northlight_landing.memberships_snapshot       5.5 MiB     0.6 MiB    8.9     0.0 MiB    0.0 MiB
+  northlight_landing.payments_raw               6.6 MiB     1.8 MiB    3.6     0.3 MiB    0.0 MiB
+  northlight_landing.rebalancing_jobs           0.1 MiB     0.1 MiB    0.8     0.1 MiB    0.0 MiB
+  northlight_landing.vehicle_positions          0.0 MiB     0.0 MiB    2.1     0.0 MiB    0.0 MiB
+  northlight_landing.weather                    0.0 MiB     0.1 MiB    0.2     0.0 MiB    0.0 MiB
+total logical 9.60 GiB (long-term 0.00); total physical 1.08 GiB (long-term 0.00); compression 8.9 to 1
+a month under LOGICAL billing:  USD 0.192 before the free 10 GiB, USD 0.000 after it (96% of the free 10 GiB used)
+a month under PHYSICAL billing: USD 0.048 before the free 10 GiB, USD 0.000 after it (11% of the free 10 GiB used)
+trips_history: created 2026-12-17 22:56 UTC, last modified 2026-12-18 00:37 UTC; its partitions turn long-term 90 days after each was last changed, so not before 2027-03-18
+  at that point its physical price drops from USD 0.0469 to USD 0.0235 a month (before the free tier)
+
+== 3. a dataset's billing model switched, then switched back
+dataset nl_scratch_ch18_logical created with storage_billing_model LOGICAL
+ALTER SCHEMA ... storage_billing_model = 'PHYSICAL': bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.9 cache_hit=False
+  now PHYSICAL
+  REFUSED BadRequest: Change of storage billing model is not allowed since the previous switch happened less than 336 hours ago.
+
+== 4. where the storage numbers can be read
+SELECT COUNT(*) AS n FROM `region-eu`.INFORMATION_SCHEMA.TABLE_STORAGE
+  REFUSED Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have permission to query table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have permission to query table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE, or perhaps it does not exist.
+SELECT COUNT(*) AS n FROM `region-eu`.INFORMATION_SCHEMA.TABLE_STORAGE_BY_PROJECT
+  REFUSED Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE_BY_PROJECT: User does not have permission to query table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE_BY_PROJECT, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE_BY_PROJECT: User does not have permission to query table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE_BY_PROJECT, or perhaps it does not exist.
+dataset-level INFORMATION_SCHEMA.PARTITIONS: bytes_processed=10,485,760 bytes_billed=10,485,760 (10.0 MiB) slot_ms=130 elapsed_s=0.3 cache_hit=False
+  trips_history partitions in tier ACTIVE: 2,916, logical 9.57 GiB, billable 9.57 GiB, last modified 2026-12-17 22:56 to 2026-12-17 22:56 UTC
+
+== 5. the region-level storage view as a service account with Metadata Viewer on the project
+service account created
+granted roles/bigquery.metadataViewer on the project
+granted roles/bigquery.jobUser on the project
+Token Creator on the account granted to the user
+as the service account: `region-eu`.INFORMATION_SCHEMA.TABLE_STORAGE WHERE table_schema LIKE '
+  REFUSED HTTP 400: INFORMATION_SCHEMA.TABLE_STORAGE hasn't been enabled for project your-project-id.
+Consider using one of the following SQL statements to enable data collection:
+  ALTER PROJECT `your-project-id`
+  SET OPTIONS (`region-eu.enable_info_schema_storage` = TRUE)
+
+Or to enable for the entire organization:
+  ALTER ORGANIZ
+as the service account: `your-project-id.northlight`.INFORMATION_SCHEMA.TABLES: rows [{'f': [{'v': '6'}]}]
+
+== 6. turn the region-level storage view on, as the error says, and read it
+project options about storage before: none set
+ALTER PROJECT ... `region-eu.enable_info_schema_storage` = TRUE: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=5.1 cache_hit=False
+  +6 s: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have permission to query table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE, or perhaps it doe
+  +108 s: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the pro
+  +231 s: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the pro
+  +354 s: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the pro
+  +476 s: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the pro
+  +599 s: Forbidden: Access Denied: Table your-project-id:region-eu.INFORMATION_SCHEMA.TABLE_STORAGE: User does not have the required permissions ('bigquery.tables.get', 'bigquery.tables.list' permission(s) at the pro
+  no Northlight rows in TABLE_STORAGE 619 s after it was turned on
+
+== 7. time travel: change a table, read it as it was, restore it, and the window's edges
+dataset nl_scratch_ch18: physical billing, time travel window 168 hours (the default)
+CTAS trips_2022_06 (June 2022): bytes_processed=155,361,457 bytes_billed=156,237,824 (149.0 MiB) slot_ms=28,135 elapsed_s=1.4 cache_hit=False
+rows now: 1,268,701 (time noted: 02:22:13 UTC)
+DELETE the busiest station's trips: bytes_processed=155,361,457 bytes_billed=156,237,824 (149.0 MiB) slot_ms=39,687 elapsed_s=2.3 cache_hit=False
+  rows deleted: 11,527
+UPDATE one day's durations: bytes_processed=5,725,896 bytes_billed=10,485,760 (10.0 MiB) slot_ms=5,398 elapsed_s=1.1 cache_hit=False
+  rows updated: 46,829
+rows now: 1,257,174
+FOR SYSTEM_TIME AS OF the noted time: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=194 elapsed_s=0.1 cache_hit=False
+  rows as they were: 1,268,701
+restore with CTAS ... FOR SYSTEM_TIME AS OF: bytes_processed=155,361,457 bytes_billed=156,237,824 (149.0 MiB) slot_ms=16,463 elapsed_s=1.4 cache_hit=False
+  restored in 2.4 s of wall time
+AS OF before the table existed: REFUSED NotFound: Not found: Dataset your-project-id:nl_scratch_ch18 was not found in location EU; reason: notFound, message: Not found: Dataset your-project-id:nl_scratch_ch18 was not found in location EU
+AS OF 8 days ago (outside the 7-day window): REFUSED BadRequest: Invalid time travel timestamp 1796869345431 for table bigquery-public-data:london_bicycles.cycle_stations@1796869345431. Cannot read before 1796955745478; reason: invalid, message: Invalid time travel timestamp 1796869345431 for table bigquery-public-data:london_bicycles.cycle_stations@1796869345431. Cannot read before 1796955745478
+ALTER SCHEMA ... max_time_travel_hours = 48: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=39.0 cache_hit=False
+  window now 48 hours
+max_time_travel_hours = 36: REFUSED BadRequest: Invalid max_time_travel_hours: The provided value "36" is outside the allowed range. Please use a value between "48" and "168", in multiples of 24.
+
+== 8. expiry: partitions after 90 days, a table after an hour, a dataset default
+positions_demo: 100 rows a day for 120 days: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=31,420 elapsed_s=1.8 cache_hit=False
+  before: 120 days, 12,000 rows, first day 2026-08-21; 120 partitions in INFORMATION_SCHEMA.PARTITIONS
+ALTER TABLE ... partition_expiration_days = 90: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+  2 s later: 91 days, 9,100 rows, first day 2026-09-19; 91 partitions listed
+  63 s later: 91 days, 9,100 rows, first day 2026-09-19; 91 partitions listed
+table expiration in 1 hour: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+  trips_2022_06_restored expires 2026-12-18 03:24 UTC
+dataset default_table_expiration_days = 1: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.8 cache_hit=False
+  a table made after the default: expires 2026-12-19 02:24 UTC (24 hours after it was created)
+  a table made before the default: expires None
+  Northlight's dock_status: partition expiration 90 days
+  Northlight's vehicle_positions: partition expiration 90 days
+
+== 9. a snapshot of the whole real history and a clone of the June table
+CREATE SNAPSHOT TABLE of trips_history (83 million rows): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=44.3 cache_hit=False
+  45.0 s of wall time
+CREATE TABLE ... CLONE the restored June table: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.5 cache_hit=False
+  1.0 s of wall time
+DELETE the first week from the clone: bytes_processed=155,361,457 bytes_billed=156,237,824 (149.0 MiB) slot_ms=14,926 elapsed_s=2.0 cache_hit=False
+  rows deleted from the clone: 264,623
+DELETE on the snapshot: REFUSED BadRequest: Table your-project-id:nl_scratch_ch18.trips_history_snap is a snapshot, and snapshots are immutable.; reason: invalid, message: Table your-project-id:nl_scratch_ch18.trips_history_snap is a snapshot, and snapshots are immutable.
+  trips_history            type TABLE    rows  83,434,866 logical   9.57 GiB physical   1.07 GiB time travel   0.0 MiB
+  trips_history_snap       type SNAPSHOT rows  83,434,866 logical   9.57 GiB physical    not yet time travel   0.0 MiB
+  trips_2022_06            type TABLE    rows   1,257,174 logical  146.8 MiB physical    not yet time travel   0.0 MiB
+  trips_2022_06_restored   type TABLE    rows   1,268,701 logical  148.2 MiB physical    not yet time travel   0.0 MiB
+  trips_2022_06_clone      type TABLE    rows   1,004,078 logical  117.2 MiB physical    not yet time travel   0.0 MiB
+
+== 10. the same sizes once the physical bytes arrive (physical and time travel bytes arrive late)
+read 10 minutes after the snapshot (polled every minute, at most 30)
+  trips_history            type TABLE    rows  83,434,866 logical   9.57 GiB physical   1.07 GiB time travel   0.0 MiB
+  trips_history_snap       type SNAPSHOT rows  83,434,866 logical   9.57 GiB physical   1.07 GiB time travel   0.0 MiB
+  trips_2022_06            type TABLE    rows   1,257,174 logical  146.8 MiB physical   32.0 MiB time travel  16.1 MiB
+  trips_2022_06_restored   type TABLE    rows   1,268,701 logical  148.2 MiB physical   16.8 MiB time travel   0.0 MiB
+  trips_2022_06_clone      type TABLE    rows   1,004,078 logical  117.2 MiB physical   30.1 MiB time travel  16.8 MiB
+
+== 11. what this lab ran and billed
+  None: 35 jobs, billed 0.0 MiB, slot time 0 s
+  ALTER_PROJECT: 1 jobs, billed 0.0 MiB, slot time 0 s
+  ALTER_SCHEMA: 5 jobs, billed 0.0 MiB, slot time 0 s
+  ALTER_TABLE: 2 jobs, billed 0.0 MiB, slot time 0 s
+  CREATE_SNAPSHOT_TABLE: 1 jobs, billed 0.0 MiB, slot time 0 s
+  CREATE_TABLE: 1 jobs, billed 0.0 MiB, slot time 0 s
+  CREATE_TABLE_AS_SELECT: 4 jobs, billed 298.0 MiB, slot time 76 s
+  DELETE: 2 jobs, billed 298.0 MiB, slot time 55 s
+  SELECT: 11 jobs, billed 70.0 MiB, slot time 5 s
+  UPDATE: 1 jobs, billed 10.0 MiB, slot time 5 s
+  total billed 676.0 MiB: USD 0.0040 at USD 6.25 per TiB, 0 inside the free 1 TiB
+
+== 12. clean up: scratch datasets, service account, grants (and the listing that proves it)
+datasets nl_scratch_ch18, nl_scratch_ch18_logical deleted (tables, snapshot, clone)
+service account deleted
+datasets named nl_scratch_ch18*: []
+service accounts named nl-ch18-meta: []
+project IAM bindings naming nl-ch18-meta: 0
+ended 02:35:54 UTC

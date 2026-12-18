@@ -189,3 +189,20 @@ names it, proven by the listing at the end of each recorded `run.out.txt`.
 | ch14 | Dataset `nl_scratch_ch14` (dock zones, daily counts, routines; two runs) | under 1 MiB | 02:38 (first) | 02:47 (each run) | 0 |
 | ch14 | Queries, JavaScript and Python UDF calls on three rows (two runs) | 1.2 GiB billed in all | 02:38 | | 0 (free 1 TiB; Python UDF compute not separately read) |
 | ch15 | Queries only (trial runs and the recorded run) | 7.59 GiB billed in all | 02:44 | | 0 (free 1 TiB) |
+
+# Spend ledger: chapters 18 to 21, 25, 26, 28 to 30 and 33 (2026-12-18)
+
+Run on 2026-12-18 (UTC) alongside the labs of chapters 5, 9 and 11 to 16. Cap for these labs together: **USD 2**. Prices
+as in the first section (on-demand queries USD 6.25 per TiB inside the free 1 TiB a month; loads, copies and extracts
+free; storage inside the free 10 GiB). No reservation was made by these labs. Every resource below was made and
+deleted by the lab that names it, proven by the listing at the end of each recorded `run.out.txt`, unless the table
+says it stays. Times are the recorded runs; trial runs made and deleted the same resources a few minutes earlier.
+
+### Chapter 18: storage
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Datasets `nl_scratch_ch18` and `nl_scratch_ch18_logical` (a copy of the history and its snapshot, June 2022 tables restored and cloned, a partitioned demo table) | up to about 10 GiB logical, about 1.2 GiB physical, for about 25 minutes | 02:09 | 02:35 | under 0.001 |
+| Service account `nl-ch18-meta` (Metadata Viewer and Job User for the storage views) | | 02:09 | 02:35 | 0 |
+| Project option `region-eu.enable_info_schema_storage` = TRUE (needed for `INFORMATION_SCHEMA.TABLE_STORAGE`) | | during the run, 02:09 to 02:35 | **stays on** | 0 |
+| Queries, copies and DML | 676 MiB billed | 02:09 | | 0 (free 1 TiB; USD 0.004 at list price) |

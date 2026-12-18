@@ -1,0 +1,96 @@
+
+== 1. Part 1: the Storage Write API as a CDC writer (UPSERT and DELETE in _CHANGE_TYPE)
+dataset nl_ch07_cdc (EU); table memberships_wapi: PRIMARY KEY (membership_id) NOT ENFORCED, max_staleness 15 minutes
+1 December snapshot: 4,800 rows sent as UPSERT through the default stream in 2.2 s
+2 to 14 December: 0 inserts and 1,374 updates sent as UPSERT; then 3 DELETEs (riders who asked to be forgotten). Rows sent in all: 6,177
+  the generator's 14 December snapshot minus the deleted: 4,797 memberships (4,478 active)
+query straight after the writes, max_staleness 15 minutes: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=2,083 elapsed_s=0.2 cache_hit=False
+  0 memberships (0 active), 0 of the forgotten: the answer may be up to 15 minutes old, and the table is only seconds old
+the same query with max_staleness 0 (BigQuery merges the pending changes at read time): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=2,371 elapsed_s=0.4 cache_hit=False
+  4,797 memberships (4,478 active), 0 of the forgotten
+  max_staleness set back to 15 minutes (cheaper reads; step 10 reads the table again)
+  chapter 5's loaded snapshot for 14 December, minus the deleted: 4,797
+  upsert_stream_apply_watermark: 1970-01-01 00:00:00+00:00 (the time up to which the background apply has merged the changes)
+  memberships_wapi: max_staleness 0-0 0 0:15:0; primary key ['membership_id'], clustered by ['membership_id']
+
+== 2. what CDC writes and CDC tables refuse
+UPSERT into a table without a primary key: REFUSED Unknown: There was a problem opening the stream. Try turning on DEBUG level logs to see the error.
+UPSERT through a COMMITTED stream: REFUSED InvalidArgument: Errors found while processing rows. Please refer to the row_errors field for details. The list may not be complete because of the size limitations. Entity: projects/your-project-id/datasets/nl_ch07_cdc/tables/memberships_wapi/streams/Cic2ZmRiOGI4My0w
+_CHANGE_TYPE = 'MERGE': REFUSED InvalidArgument: Errors found while processing rows. Please refer to the row_errors field for details. The list may not be complete because of the size limitations. Entity: projects/your-project-id/datasets/nl_ch07_cdc/tables/memberships_wapi/streams/_default
+UPDATE (DML) on the CDC table: REFUSED BadRequest: DELETE/UPDATE/MERGE DMLs are currently not supported over tables that had UPSERT streams.; reason: invalid, message: DELETE/UPDATE/MERGE DMLs are currently not supported over tables that had UPSERT streams.
+APPENDS on the CDC table: REFUSED BadRequest: The change history time window is invalid for the table that had upsert data. Please provide an end timestamp smaller or equal to 0; reason: invalidQuery, location: query, message: The change history time window is invalid for the table that had upsert data. Please provide an end timesta
+
+== 3. a table with change history: APPENDS now, CHANGES at the end
+memberships_history: 1 December snapshot, then a MERGE of 2 December: 96 rows changed
+  DELETE of the forgotten: 3 rows
+  APPENDS(TABLE memberships_history, NULL, NULL): 4,800 appended rows (the CTAS and the MERGE's inserts; updates and deletes do not show)
+
+== 4. Part 2: the APIs for Cloud SQL and Datastream
+enable datastream.googleapis.com: HTTP 200
+APIs on: sqladmin.googleapis.com, datastream.googleapis.com (enabled by this lab: datastream.googleapis.com; disabled at the end)
+
+== 5. the smallest Cloud SQL for PostgreSQL, logical decoding on
+Datastream's static IP addresses in europe-west4: 5 (allowed in, nothing else)
+instance nl-ch07-pg-1797552984: POSTGRES_16, db-f1-micro (shared core), ENTERPRISE edition, ZONAL (no HA), 10 GB HDD, no backups, deletion protection off, cloudsql.logical_decoding=on; requested at 00:17:45 UTC
+  RUNNABLE after 3.5 minutes; state RUNNABLE
+  database northlight created
+
+== 6. Northlight's operational tables, a replication user, a publication and a slot
+connected: PostgreSQL 16.16 on x86_64-pc-linux-gnu
+memberships: 4,800 rows; rentals (1 December): 9,156 rows; COPY in 3.6 s
+user datastream (REPLICATION, SELECT on public), publication nl_pub (memberships, rentals), logical replication slot nl_slot (pgoutput)
+  wal_level: logical
+
+== 7. Datastream: two connection profiles and a stream to the EU dataset
+source profile nl-ch07-pg-src (PostgreSQL, static IP connectivity): 58 s
+destination profile nl-ch07-bq-dst (BigQuery): 43 s
+stream nl-ch07-stream: created in 74 s (single target dataset nl_ch07_cdc in EU, dataFreshness 60s, merge mode, backfill all)
+  started: RUNNING after 148 s, at 00:26:54 UTC (5.4 minutes from the first profile request)
+
+== 8. the backfill arrives: tables, keys, max_staleness, the metadata column
+backfill: {'public_memberships': 4800, 'public_rentals': 9156} after 1.4 minutes (want {'public_memberships': 4800, 'public_rentals': 9156})
+  public_memberships: max_staleness 0-0 0 0:1:0; primary key ['membership_id'], clustered by ['membership_id']
+    columns: membership_id:STRING, rider_id:STRING, plan:STRING, status:STRING, started_on:DATE, renews_on:DATE, fee_pence:INTEGER, home_zone:STRING, preferences:JSON, updated_at:TIMESTAMP, datastream_metadata:RECORD
+  public_rentals: max_staleness 0-0 0 0:1:0; primary key ['rental_id'], clustered by ['rental_id']
+    columns: rental_id:INTEGER, bike_id:INTEGER, vehicle_type:STRING, rider_id:STRING, start_date:TIMESTAMP, end_date:TIMESTAMP, start_station_id:INTEGER, end_station_id:INTEGER, duration:INTEGER, price_pence:INTEGER, datastream_metadata:RECORD
+  m-00001: preferences {'language': 'en', 'marketing_opt_in': False}, datastream_metadata {'uuid': '4fe81142-b477-4cd8-b833-21fd9b072451', 'source_timestamp': 1797553622537}
+  m-00002: preferences {'language': 'en', 'marketing_opt_in': True}, datastream_metadata {'uuid': '5290a2c7-2093-4916-b47b-4a503ee1815b', 'source_timestamp': 1797553622537}
+
+== 9. inserts, updates and deletes in PostgreSQL: how long until BigQuery sees them?
+2 December from the generator: 0 new memberships, 96 changed
+  INSERT of 0 memberships and 500 rentals: visible to a BigQuery query after 70 s
+  UPDATE of 97 memberships (one JSON field) and 1 rental: visible to a BigQuery query after 73 s
+  DELETE of 3 memberships and 1 rental: visible to a BigQuery query after 72 s
+  public_memberships now: 4,797 rows (4,499 active); PostgreSQL: 4,797
+  m-00001 after the update: datastream_metadata.source_timestamp 1797553782921 (00:29:42 UTC), uuid 44d2b4c9...
+  public_memberships: upsert_stream_apply_watermark 00:27:11 UTC
+  public_rentals: upsert_stream_apply_watermark 00:27:11 UTC
+  stream state RUNNING, errors []
+  object public.memberships: backfill COMPLETED, errors []
+  object public.rentals: backfill COMPLETED, errors []
+
+== 10. back to part 1: CHANGES on the change-history table
+CHANGES(TABLE memberships_history, NULL, now - 601 s): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=230 elapsed_s=0.3 cache_hit=False
+  DELETE: 99
+  INSERT: 4,800
+  UPDATE: 96
+  the forgotten riders' rows: m-00007 INSERT; m-00007 DELETE; m-00042 INSERT; m-00042 DELETE; m-01234 INSERT; m-01234 DELETE
+memberships_wapi again, max_staleness 15 minutes, written about 15 minutes ago: bytes_processed=39,333 bytes_billed=10,485,760 (10.0 MiB) slot_ms=10 elapsed_s=0.1 cache_hit=False
+  4,797 memberships (4,478 active)
+  upsert_stream_apply_watermark: 2026-12-18 00:25:56.158600+00:00
+
+== 11. what this lab ran
+  QUERY: 29 labelled jobs, billed 120.0 MiB
+
+== 12. tear down, then list what is left
+stream nl-ch07-stream deleted at 00:33:45 UTC (ran 7 minutes)
+connection profile nl-ch07-pg-src deleted
+connection profile nl-ch07-bq-dst deleted
+Cloud SQL instance nl-ch07-pg-1797552984 deleted at 00:36:25 UTC (lived 19 minutes)
+dataset nl_ch07_cdc deleted
+disable datastream.googleapis.com: HTTP 200
+sqladmin API: ENABLED; datastream API: DISABLED
+Cloud SQL instances: []
+datasets named nl_ch07*: []
+Cloud SQL db-f1-micro + 10 GB HDD: 19 minutes = about USD 0.0044
+Datastream: stream ran 7 minutes; billed per GiB processed (CDC USD 2.202/GiB; backfill USD 0.44/GiB after the first 500 GiB a month); this lab moved under 5 MiB: under USD 0.02

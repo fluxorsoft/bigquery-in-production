@@ -50,7 +50,7 @@ single-region service in **europe-west4** (Netherlands). `docs/design.md` explai
 | 4 | `labs/ch04`: compression, bytes per column, `SELECT *` and `LIMIT`, partitions and clusters, public table against our copy, an execution graph, slots, the result cache | Lab | Free | 2026-12-17 |
 | 5 | `labs/ch05`: 14 generated days in the raw zone; load jobs in five formats, explicit and detected schemas, truncate, append and a repeatable nightly load, bad rows, nested JSON, hive paths, GEOGRAPHY, checks against the manifest; the Data Transfer Service (refusal only) | Lab | Free | 2026-12-17 |
 | 6 | `labs/ch06`: dock status through the Storage Write API (default, committed with offsets, pending), vehicle positions through a Pub/Sub BigQuery subscription, legacy streaming inserts and the streaming buffer | Lab | Free (pennies of Pub/Sub at most) | 2026-12-17 |
-| 7 | Not built yet: CDC with the Write API and Datastream (paid session; see `docs/lab-notes.md`) | Lab | Paid, short | |
+| 7 | `labs/ch07`: upserts and deletes through the Storage Write API (`_CHANGE_TYPE`, primary key, `max_staleness`), what CDC refuses, `APPENDS` and `CHANGES`; a Cloud SQL for PostgreSQL (smallest) replicated by Datastream to `EU`, inserts, updates and deletes timed. Makes and deletes its own instance, profiles, stream and dataset | Lab | Paid, short (pennies; about 20 minutes) | 2026-12-18 |
 | 8 | `labs/ch08`: four Teradata reports through batch SQL translation, the translations run on the real history, the interactive API, the traps (NULLs, case, division, rounding, time zones), the history's move validated row for row | Practice | Free | 2026-12-17 |
 
 ## What stays, and what it costs a month

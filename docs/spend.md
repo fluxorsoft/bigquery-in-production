@@ -45,6 +45,27 @@ same evening, this month's queries in `EU` total 87.46 GiB. Legacy streaming ins
 **Running total (estimate): about USD 0.00 billed (all inside free tiers; at most USD 0.01 with Cloud Storage
 pennies for the evening). Hard cap USD 2: not approached.**
 
+## Paid labs: chapters 7, 10, 17 and 22 (2026-12-17 and 18)
+
+Cap for these four labs together: **USD 6**. Prices: Cloud Billing Catalog, list, USD, read 2026-12-17 23:55 UTC:
+Cloud SQL for PostgreSQL zonal micro instance USD 0.0116 an hour, storage USD 0.187 per GiB-month (europe-west4);
+Datastream CDC USD 2.202 per GiB processed, backfill USD 0.44 per GiB after the first 500 GiB a month;
+serverless Spark batch USD 0.066 per DCU-hour, shuffle storage USD 0.044 per GB-month (europe-west4); BigQuery
+Enterprise edition USD 0.066 per slot-hour (`EU`); Dataflow streaming vCPU USD 0.0759 an hour, memory USD 0.004268
+per GB-hour, Streaming Engine compute unit USD 0.093 (europe-west4). Every resource below was made by the lab that
+names it and deleted by the same run (trial runs included), proven by the listing at the end of each recorded run.
+
+| Resource | Size | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| ch07 Cloud SQL `nl-ch07-pg-1797552137` (second run, stopped at the seed step) | db-f1-micro, 10 GB HDD, zonal | 2026-12-18 00:03:46 | 00:15:46 | 0.003 |
+| ch07 Cloud SQL `nl-ch07-pg-1797552984` (recorded run) | db-f1-micro, 10 GB HDD, zonal | 00:17:45 | 00:36:25 | 0.004 |
+| ch07 Datastream profiles (PostgreSQL source, BigQuery destination) | | 00:21:30 | 00:34:10 | 0 |
+| ch07 Datastream stream `nl-ch07-stream` | backfill 13,956 rows, CDC about 600 changed rows (under 5 MiB) | 00:26:54 | 00:33:45 | under 0.01 (backfill inside the free 500 GiB) |
+| ch07 scratch dataset `nl_ch07_cdc` (both parts) | under 5 MiB | 00:16 | 00:36 | 0 |
+| ch07 Storage Write API CDC writes (three runs) | about 6,200 rows a run | 00:00 | | 0 (free 2 TiB) |
+| ch07 queries (labelled, plus unlabelled polling) | about 0.5 GiB over three runs | 00:00 | | 0 (free 1 TiB) |
+| ch07 API `datastream.googleapis.com` | | enabled at 00:16 | disabled at 00:36 (in each run) | 0 |
+
 ## What stays, and what it costs a month
 
 | Resource | Size (2026-12-17 23:40 UTC) | A month |

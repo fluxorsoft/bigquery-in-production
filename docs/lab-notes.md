@@ -222,25 +222,87 @@ Surprises and exact errors:
 - Nothing was charged for the Write API (free up to 2 TiB a month); Pub/Sub moved about 0.6 MB (each message counted
   as at least 1 KB), inside its free 10 GiB.
 
-## Chapter 7: change data capture (NOT run: paid session)
+## Chapter 7: change data capture
 
-Not built or run in this session, as agreed: Datastream needs a source database. What the paid session will need,
-from the outline and the spike:
-- **Free part first (can run any time, no paid resource):** upserts and deletes through the Storage Write API into a
-  table with a primary key (`PRIMARY KEY (membership_id) NOT ENFORCED`) and `max_staleness` (for example `INTERVAL
-  15 MINUTE`), using the `_CHANGE_TYPE` pseudo-column (`UPSERT`, `DELETE`); then what CDC tables refuse (for example
-  DML while changes are pending, a table without a primary key, the default stream type requirements) and `APPENDS`
-  and `CHANGES` table functions. The data is ready: `northlight/gen.py` `membership_changes(day)` returns the day's
-  inserts, updates and deletes, and the memberships snapshots are loaded (chapter 5).
-- **Paid part:** a Cloud SQL for PostgreSQL instance in europe-west4 (smallest shared-core tier), flag
-  `cloudsql.logical_decoding=on`, a replication user, a publication and a logical replication slot, the memberships
-  and rentals tables filled from the generator; a Datastream source connection profile (IP allowlist or private
-  connectivity) and a BigQuery destination profile (the spike created one in europe-west4 in 2.5 minutes); a stream
-  in europe-west4 writing to a new `EU` dataset `northlight_cdc` (the spike's validate-only stream PASSED every
-  BigQuery check for `EU`); then inserts, updates and deletes in PostgreSQL and the time until they show in BigQuery.
-- APIs to enable for that session and disable after: `datastream.googleapis.com`, `sqladmin.googleapis.com` (check
-  whether already enabled first). Estimate from the outline: about GBP 1 for about 2 hours. Tear down: stream, both
-  profiles, Cloud SQL instance, the dataset, then disable the APIs.
+What ran (`labs/ch07/run.sh`, recorded 2026-12-18 00:16 to 00:37 UTC, the third run; the first two stopped early, see
+below): part 1 (free) upserts and deletes through the Storage Write API with `_CHANGE_TYPE`, what CDC refuses, a
+change-history table with `APPENDS` and `CHANGES`; part 2 (paid) a Cloud SQL for PostgreSQL instance with
+Northlight's memberships and rentals, replicated by Datastream to the `EU` dataset `nl_ch07_cdc`; inserts, updates and
+deletes timed from PostgreSQL to BigQuery; then everything deleted.
+
+Measured, part 1 (Storage Write API as a CDC writer):
+- Table `memberships_wapi`: `PRIMARY KEY (membership_id) NOT ENFORCED`, `CLUSTER BY membership_id`, `max_staleness =
+  INTERVAL 15 MINUTE`. Proto message built in code with two extra fields, `_CHANGE_TYPE` (STRING) and
+  `_CHANGE_SEQUENCE_NUMBER` (hex sections such as `1352A31/1F`), sent to the **default stream**.
+- The 1 December snapshot (4,800 rows) as `UPSERT` in 2.2 s; the changes for 2 to 14 December (the generator's
+  `membership_changes`: 0 inserts, 1,374 updates; no member joins in December) as `UPSERT`; 3 `DELETE`s (riders who
+  asked to be forgotten). 6,177 rows sent.
+- **The staleness trap:** a `COUNT(*)` straight after the writes with `max_staleness` 15 minutes returned **0 rows**
+  (the table was seconds old, so an empty answer was "fresh enough"). After `ALTER TABLE ... SET OPTIONS
+  (max_staleness = INTERVAL 0 MINUTE)` the same query returned **4,797 memberships (4,478 active), none of the
+  forgotten**: exactly the generator's 14 December snapshot minus the 3 deleted, and chapter 5's loaded snapshot for
+  14 December minus the 3 (4,797). Both queries billed 0 bytes (about 2,000 slot-ms each). About 15 minutes later
+  (step 10), with `max_staleness` 15 minutes again, the table answered 4,797 (4,478 active) and
+  `upsert_stream_apply_watermark` had moved from `1970-01-01` (nothing applied yet) to the time of the writes.
+- `tables.get` does not return `max_staleness`; `INFORMATION_SCHEMA.TABLE_OPTIONS` does (`0-0 0 0:15:0`).
+- **What CDC refuses** (exact messages): an `UPSERT` into a table without a primary key: `Unknown: There was a
+  problem opening the stream. Try turning on DEBUG level logs to see the error.` (the table was made 20 s before, so
+  this is not the new-table delay of chapter 6, but the message does not say why); an `UPSERT` through a COMMITTED
+  stream: `InvalidArgument: Errors found while processing rows. Please refer to the row_errors field for details.`;
+  `_CHANGE_TYPE = 'MERGE'` on the default stream: the same `InvalidArgument` (in an earlier run: the generic "problem
+  opening the stream"); DML on the CDC table: `DELETE/UPDATE/MERGE DMLs are currently not supported over tables that
+  had UPSERT streams.`; `APPENDS` on the CDC table: `The change history time window is invalid for the table that
+  had upsert data. Please provide an end timestamp smaller or equal to 0`.
+- **Change history on a plain table** (`enable_change_history = TRUE`, the 1 December snapshot by CTAS, a `MERGE` of
+  2 December changing 96 rows, a `DELETE` of 3): `APPENDS(TABLE ..., NULL, NULL)` at once: 4,800 rows (the CTAS
+  only; updates and deletes do not show). `CHANGES(TABLE ..., NULL, NULL)` straight away is refused (the end must be
+  at least 10 minutes old); after waiting, `CHANGES(..., NULL, CURRENT_TIMESTAMP() - 601 s)`: INSERT 4,800, UPDATE 96,
+  **DELETE 99** (an update shows as a DELETE of the old row plus an UPDATE; 96 + 3 real deletes); a forgotten rider's
+  rows: `INSERT` then `DELETE`.
+
+Measured, part 2 (Cloud SQL and Datastream):
+- APIs: `sqladmin` was already enabled in the project (by other work); `datastream` was enabled for the lab and
+  disabled again at the end.
+- **Cloud SQL**: `POSTGRES_16`, tier `db-f1-micro` (shared core), edition `ENTERPRISE` (the default edition for
+  PostgreSQL 16+ is Enterprise Plus, which has no shared-core tier), `ZONAL`, 10 GB HDD, backups off, deletion
+  protection off, flag `cloudsql.logical_decoding=on`, public IP with authorized networks = this machine's address
+  and Datastream's **5 static IP addresses for europe-west4** (`locations/europe-west4:fetchStaticIps`). RUNNABLE
+  after **3.5 minutes** in the recorded run (9.7 minutes in the run before). PostgreSQL 16.16, `wal_level`
+  logical.
+- Seeded with `COPY ... FROM STDIN` (pg8000): 4,800 memberships (`preferences` as `jsonb`) and 9,156 rentals of 1
+  December, 3.6 s from the laptop. `ALTER USER postgres WITH REPLICATION`, a `datastream` user with REPLICATION and
+  SELECT, publication `nl_pub` (both tables), slot `nl_slot` (`pgoutput`).
+- **Datastream** (europe-west4): source profile with static IP connectivity 58 s, BigQuery destination profile 43 s,
+  stream created in 74 s (single target dataset `your-project-id:nl_ch07_cdc` in `EU`, `dataFreshness` 60s, merge
+  mode, backfill all) and RUNNING 148 s later: **5.4 minutes from the first profile request to a running stream**.
+  So the spike's validate-only result holds for real: a europe-west4 stream writes to an `EU` dataset.
+- **Backfill**: both tables complete in BigQuery 1.4 minutes after the stream started (4,800 and 9,156 rows). Tables
+  are named `public_memberships` and `public_rentals` (schema_table), get the source primary key as a BigQuery
+  primary key, are clustered by it, and get `max_staleness` = the stream's `dataFreshness` (`0-0 0 0:1:0`).
+  `jsonb` arrives as `JSON`. Each row has `datastream_metadata` STRUCT<`uuid`, `source_timestamp` (ms since the
+  epoch)>; in merge mode there is no change-type column (that is append-only mode).
+- **Latency, PostgreSQL to a BigQuery query** (polled every 3 s, `max_staleness` 1 minute): INSERT of 500 rentals:
+  **70 s**; UPDATE of 96 memberships (from the generator's 2 December changes) plus one `jsonb_set` on
+  `preferences` and one rental: **73 s**; DELETE of 3 memberships and 1 rental: **72 s**. All three about one
+  `dataFreshness` interval plus a few seconds. Afterwards BigQuery and PostgreSQL agreed: 4,797 memberships (4,499
+  active). Stream state RUNNING, no errors; both backfill jobs COMPLETED.
+- Lifetimes: stream 7 minutes (00:26:54 to 00:33:45), Cloud SQL 19 minutes (00:17:45 to 00:36:25). Whole recorded
+  run 21 minutes; the outline's "about 2 hours" is far too long.
+- BigQuery: 29 labelled query jobs billed 120 MiB (part 1 and checks; the polling queries are unlabelled and
+  bill 10 to 20 MiB each).
+
+Surprises and exact errors:
+- First run: the query straight after the Write API writes returned 0 rows, and the no-primary-key test ran on a
+  table made a second earlier (generic error). Fixed by showing the staleness effect on purpose and making the test
+  table earlier.
+- Second run: pg8000 1.31.5 with scramp 1.5.0 fails to log in: `AttributeError: module 'scramp' has no attribute
+  'make_channel_binding'`. Pinned `scramp==1.4.6` in requirements.txt. That run's Cloud SQL instance (12 minutes)
+  was deleted by the teardown.
+- A Cloud SQL instance name cannot be reused for about a week after deletion, so the lab adds the run's start time
+  to the name (`nl-ch07-pg-<epoch>`).
+- `tables.get` has no `maxStaleness` field in the Python client's resource; read `TABLE_OPTIONS`.
+- The listing at the end shows no Datastream streams or profiles only by implication: the API is disabled after the
+  deletes (the disable call succeeds only when nothing is left). The teardown lines show each delete.
 
 ## Chapter 8: migrating a warehouse
 
@@ -434,6 +496,5 @@ Surprises and exact errors:
    console's interactive translator once, or drop the API from the chapter and show batch translation only.
 6. Chapter 8: is `start_date` in the public data true UTC or London wall-clock time? Check TfL's published CSVs
    against the BigQuery rows for one BST day.
-7. Chapter 7: the free Write API CDC part can be run before the paid session (see chapter 7 above).
-8. The Marketplace listing's own licence text for `london_bicycles` (needs a signed-in console); TfL's terms are
+7. The Marketplace listing's own licence text for `london_bicycles` (needs a signed-in console); TfL's terms are
    confirmed (spike).

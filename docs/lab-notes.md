@@ -1221,6 +1221,46 @@ Measured (recorded run):
   and the grant takes a minute or two to apply (the lab waits 120 s). dbt prints colour codes into a recorded file
   unless run with `--no-use-colors`.
 
+## Chapter 25: identity and access
+
+What ran (`labs/ch25/run.sh`, recorded 2026-12-18 02:19:57 to 02:24:50 UTC after one trial run that differed only in
+how principals were printed): three service accounts stand in for the fares team (`nl-ch25-fares`), the operations
+team (`nl-ch25-ops`) and the council's analyst (`nl-ch25-council`), each with BigQuery Job User on the project; you
+get Token Creator on each account for the run and the lab queries as each one by impersonation
+(`gcloud auth print-access-token --impersonate-service-account`). Two scratch datasets: `nl_scratch_ch25_core`
+(Northlight's 150,858 generated trips with a start zone, and the payments) and `nl_scratch_ch25_share` (views and a
+table function). Everything deleted at the end; no IAM binding naming `nl-ch25` left.
+
+Measured:
+- IAM takes time: the first `SELECT 1` as a new account ran **56 s** after the grants (the lab already waited 60 s
+  before trying; 6 s in the trial). Dataset access entries and table IAM worked on the first try after that.
+- **Job User alone runs jobs and reads nothing:** `SELECT 1` OK; reading a table: `Access Denied: Table
+  your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table
+  your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.` (the same text for every refusal below).
+- **Dataset role:** READER on `core` for ops: both tables readable (150,858 trips; payments 19,751,450 pence).
+- **Table role:** Data Viewer on `core.payments` only, for fares: payments readable (captured 19,329,570 pence);
+  trips refused; even the dataset's `INFORMATION_SCHEMA.TABLES` refused (`Access Denied: Table
+  your-project-id:nl_scratch_ch25_core.INFORMATION_SCHEMA.TABLES: ...`).
+- **Authorised view:** council with READER on `share` only: the view is refused (the error names the underlying
+  `core.trips`, not the view) until the view is authorised on `core`; then OK (busiest zone z-24, 6,829 trips), while
+  `core.trips` directly stays refused. **`CREATE OR REPLACE VIEW` keeps the authorisation:** the replaced view (one
+  column more, `COUNT(DISTINCT rider_id)`) still ran for the council (150,590).
+- **Authorised dataset** (`share` on `core`, target type VIEWS): a second, never authorised view was refused before
+  and ran after (420 rows), with no per-view entry.
+- **Authorised routine:** with the dataset authorisation removed, the council calling the table function
+  `share.zone_trips(DATE '2026-12-10')` was refused (the error again names `core.trips`); after authorising the routine
+  on `core`: OK (z-28, 616 trips).
+- The access list of `core` at the end shows the special groups, you as OWNER (masked), the ops account as READER, and
+  the `view` and `routine` entries.
+- **IAM deny policy: REFUSED for the project owner.** `POST iam.googleapis.com/v2/policies/cloudresourcemanager.googleapis.com%2Fprojects%2F.../denypolicies`:
+  `HTTP 403 Permission iam.googleapis.com/denypolicies.create denied on resource
+  cloudresourcemanager.googleapis.com/projects/your-project-id` (`IAM_PERMISSION_DENIED`). The owner role does not
+  include Deny Admin (`roles/iam.denyAdmin`); the lab did not grant it (no work-around). The chapter shows the policy
+  JSON the lab sent (`labs/ch25/access.py`, `deny`) and quotes the refusal. Delete also answered 403.
+- Jobs by principal (labels `lab=ch25`): council 8 jobs (4 refused), fares 4 (3 refused), ops 4 (1 refused), you 6;
+  100 MiB billed in all (free tier; each refused query bills nothing, each small one the 10 MiB minimum).
+- Not run (no organisation in this project): VPC Service Controls; CMEK was not run either (concept section).
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

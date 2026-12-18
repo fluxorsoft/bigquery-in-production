@@ -216,3 +216,11 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Datasets `nl_scratch_ch20_dataform`, `_dataform_assertions`, `_dbt` | small (marts of a few thousand rows) | 02:32 | 02:38 | 0 |
 | Queries: Dataform's runner 145 jobs, dbt and the lab 61 jobs | 1.57 GiB billed | 02:32 | | 0 (free 1 TiB; USD 0.0096 at list price) |
 | Local dbt virtual environment `.venv-dbt` (in `.gitignore`) | | | stays on the laptop | 0 |
+
+### Chapter 25: access control
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Datasets `nl_scratch_ch25_core` and `nl_scratch_ch25_share` (authorised view, dataset and routine) | small | 02:19 | 02:24 | 0 |
+| Service accounts `nl-ch25-ops`, `nl-ch25-fares`, `nl-ch25-council` with Job User and Token Creator for the person running the lab | | 02:19 | 02:24 | 0 |
+| Queries | 100 MiB billed | 02:19 | | 0 |

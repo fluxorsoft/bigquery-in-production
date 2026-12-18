@@ -1,0 +1,88 @@
+started 2026-12-18 02:19:57 UTC
+
+== 1. two scratch datasets (core and share), three team accounts with Job User
+core.trips: Northlight's generated trips with a start zone: bytes_processed=8,773,224 bytes_billed=31,457,280 (30.0 MiB) slot_ms=7,034 elapsed_s=1.3 cache_hit=False
+core.payments: the payment files: bytes_processed=6,893,991 bytes_billed=10,485,760 (10.0 MiB) slot_ms=1,767 elapsed_s=0.9 cache_hit=False
+service account for fares: created
+service account for ops: created
+service account for council: created
+  fares: BigQuery Job User on the project granted; Token Creator on the account for you granted
+  ops: BigQuery Job User on the project granted; Token Creator on the account for you granted
+  council: BigQuery Job User on the project granted; Token Creator on the account for you granted
+  waiting 60 s for IAM to apply
+
+== 2. Job User alone: run jobs, read nothing
+  ops      SELECT 1 (no table): OK (1,) (after 56 s of retries)
+  ops      count core.trips: REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+
+== 3. a dataset role: ops reads the dataset core
+granted: ops gets READER (BigQuery Data Viewer) on the dataset core
+  ops      count core.trips: OK (150858,)
+  ops      sum core.payments (same dataset): OK (19751450,)
+  fares    count core.trips (no grant): REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+
+== 4. a table role: fares reads one table
+granted: fares gets BigQuery Data Viewer on the table core.payments only
+  fares    sum core.payments: OK ('captured', 19329570)
+  fares    count core.trips (same dataset, no grant): REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+  fares    list the dataset's tables: REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.INFORMATION_SCHEMA.TABLES: User does not have permission to query table your-project-id:nl_scratch_ch25_core.INFORMATION_SCHEMA.TABLES, or perhaps it does not exist.; reason: accessDenied, message: Access 
+
+== 5. an authorised view: the council reads zones and hours, not core
+view share.trips_by_zone_hour: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+granted: council gets READER on the dataset share (not on core)
+  council  count share.trips_by_zone_hour: REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+authorised: the view share.trips_by_zone_hour on the dataset core
+  council  busiest zone through the view: OK ('z-24', 6829)
+  council  count core.trips directly: REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+the same view replaced (CREATE OR REPLACE, one column more): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.2 cache_hit=False
+  council  the replaced view: OK (150590,)
+
+== 6. an authorised dataset: every view in share may read core
+a second view, share.trips_by_zone_day: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+  council  the second view (not authorised): REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+authorised: the dataset share (target type VIEWS) on the dataset core
+  council  the second view: OK (420,)
+
+== 7. an authorised routine: a table function the council calls
+table function share.zone_trips(day): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+removed: the share dataset's authorisation on core (so the function needs its own)
+  council  call zone_trips: REFUSED Forbidden: Access Denied: Table your-project-id:nl_scratch_ch25_core.trips: User does not have permission to query table your-project-id:nl_scratch_ch25_core.trips, or perhaps it does not exist.; reason: accessDenied, message: Access Denied: Table your-project-id:nl_scratch_ch25_c
+authorised: the routine share.zone_trips on the dataset core
+  council  call zone_trips: OK ('z-28', 616)
+
+== 8. the access lists as they stand
+dataset nl_scratch_ch25_core, access list:
+  WRITER   specialGroup   projectWriters
+  OWNER    specialGroup   projectOwners
+  OWNER    userByEmail    USER@example.com
+  READER   specialGroup   projectReaders
+  READER   userByEmail    nl-ch25-ops (service account)
+  -        view           {"projectId": "your-project-id", "datasetId": "nl_scratch_ch25_share", "tableId": "trips_by_zone_hour"}
+  -        routine        {"projectId": "your-project-id", "datasetId": "nl_scratch_ch25_share", "routineId": "zone_trips"}
+dataset nl_scratch_ch25_share, access list:
+  WRITER   specialGroup   projectWriters
+  OWNER    specialGroup   projectOwners
+  OWNER    userByEmail    USER@example.com
+  READER   specialGroup   projectReaders
+  READER   userByEmail    nl-ch25-council (service account)
+
+== 9. an IAM deny policy: ops may not read table data
+create deny policy: REFUSED HTTP 403: {"code": 403, "message": "Permission iam.googleapis.com/denypolicies.create denied on resource cloudresourcemanager.googleapis.com/projects/your-project-id", "status": "PERMISSION_DENIED", "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "IAM_PERMISSION_DENIED", "domain": "iam.googleapis.com", "metadata": {"error_info_id": "CiQwMWEyODZmNi1kODBmLTc4MTItOTk0ZC02NzcwNzU3NmEzMGESFX
+
+== 10. what this lab ran, by principal
+  nl-ch25-council (service account)   8 jobs,  4 refused, billed 40 MiB
+  nl-ch25-fares (service account)    4 jobs,  3 refused, billed 10 MiB
+  nl-ch25-ops (service account)      4 jobs,  1 refused, billed 10 MiB
+  you                                6 jobs,  0 refused, billed 40 MiB
+
+== 11. clean up: deny policy, datasets, accounts, grants (and the listing that proves it)
+deny policy delete: HTTP 403
+datasets nl_scratch_ch25_core, nl_scratch_ch25_share deleted (tables, views, function, table IAM, access lists)
+service account for fares: deleted
+service account for ops: deleted
+service account for council: deleted
+datasets named nl_scratch_ch25*: []
+service accounts named nl-ch25: []
+project IAM bindings naming nl-ch25: 0
+deny policies on the project: []
+ended 02:24:50 UTC

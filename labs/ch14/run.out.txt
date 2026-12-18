@@ -1,0 +1,65 @@
+
+== 1. a scratch dataset and each dock's zone
+dock_zone (chapter 13's dock_zone.sql): bytes_processed=23,460 bytes_billed=20,971,520 (20.0 MiB) slot_ms=3,171 elapsed_s=0.8 cache_hit=False
+scratch dataset nl_scratch_ch14 in EU
+
+== 2. pipe syntax next to classic SQL; reusing a column alias
+the five busiest docks of June 2022, classic (classic.sql) and pipe (pipe.sql), 3 runs each:
+  classic  processed  29.0 MiB  billed  30.0 MiB  slot_ms median 478  stages 1
+  pipe     processed  29.0 MiB  billed  30.0 MiB  slot_ms median 377  stages 1
+  same answer: True
+  z-12 dock  191: 11,527 trips, 38.6 min
+  z-08 dock  303: 6,880 trips, 36.6 min
+  z-04 dock  307: 6,178 trips, 34.3 min
+  z-08 dock  300: 5,822 trips, 28.4 min
+  z-12 dock  213: 5,809 trips, 33.8 min
+classic: an alias used again in the same SELECT list: REFUSED BadRequest: Unrecognized name: minutes at [1:34]; reason: invalidQuery, location: query, message: Unrecognized name: minutes at [1:34]
+pipe: EXTEND, then the new column used in the next step: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+  {'rental_id': 120804357, 'minutes': 26.0, 'doubled': 52.0}
+
+== 3. window functions: a bike's previous trip; QUALIFY
+bike_moves.sql: LAG over each bike's trips: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+  June 2022: 1,256,533 trips with a previous trip; 47,976 (3.8%) started at a different dock from where the bike last ended; median idle 74 minutes
+last_trip_qualify.sql: QUALIFY ROW_NUMBER() = 1: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=True
+  bike 4477: last trip ended 2022-07-05 18:33 at dock 99
+  bike 20403: last trip ended 2022-07-05 18:31 at dock 419
+  bike 22949: last trip ended 2022-07-05 08:23 at dock 154
+
+== 4. functions: SQL, table-valued, JavaScript, Python; a procedure
+routines.sql: SQL UDF, table function, table, procedure (one script): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=3.1 cache_hit=None
+SQL UDF fare_pence: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=1 elapsed_s=0.1 cache_hit=False
+  {'short_payg': 165, 'just_over': 330, 'member': 0}
+table function trips_from_dock(191, June 2022): bytes_processed=29,244,576 bytes_billed=29,360,128 (28.0 MiB) slot_ms=268 elapsed_s=0.3 cache_hit=False
+  {'trips': 11527, 'bikes': 5699}
+JavaScript UDF: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+Python UDF: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=2.4 cache_hit=False
+JavaScript and Python UDFs on three trips: bytes_processed=1,228,160 bytes_billed=20,971,520 (20.0 MiB) slot_ms=9,437 elapsed_s=14.9 cache_hit=False
+  trip 120808163: heading 91.0 (js), 91.0 (python)
+  trip 120808165: heading 288.0 (js), 288.0 (python)
+  trip 120808166: heading 236.0 (js), 236.0 (python)
+
+== 5. a script: a loop, a procedure call, an error caught (run twice)
+script.sql, run 1: WHILE loop, CALL refresh_day, EXCEPTION: bytes_processed=4,762,768 bytes_billed=146,800,640 (140.0 MiB) slot_ms=22,665 elapsed_s=15.8 cache_hit=None
+  10 child jobs: MERGE, SELECT
+  caught: Query error: a deliberate failure inside the script at [11:3]
+  {'rows_changed_in_seven_days': 5508, 'rows_now': 5508}
+script.sql, run 2: WHILE loop, CALL refresh_day, EXCEPTION: bytes_processed=5,467,760 bytes_billed=146,800,640 (140.0 MiB) slot_ms=22,498 elapsed_s=16.0 cache_hit=None
+  10 child jobs: MERGE, SELECT
+  caught: Query error: a deliberate failure inside the script at [11:3]
+  {'rows_changed_in_seven_days': 0, 'rows_now': 5508}
+
+== 6. multi-statement transactions
+  before: 2022-06-01: 788 rows, 37,780 trips, 2022-06-02: 788 rows, 44,864 trips
+transaction 1: DELETE and UPDATE, COMMIT: bytes_processed=49,792 bytes_billed=20,971,520 (20.0 MiB) slot_ms=531 elapsed_s=3.6 cache_hit=None
+transaction 2: DELETE, then an error, ROLLBACK in the handler: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=19 elapsed_s=2.3 cache_hit=None
+  rolled back: Query error: the van feed is late: stop before the counts are half rebuilt at [4:7]
+  after: 2022-06-01: 768 rows, 37,647 trips, 2022-06-02: 788 rows, 44,864 trips
+transaction 3: a TEMP table inside a transaction: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=138 elapsed_s=2.9 cache_hit=None
+transaction 4: CREATE TABLE inside a transaction: REFUSED BadRequest: Query error: DDL statements are not supported in a transaction, except for those creating or droping temporary tables or temporary functions. at [2:7]
+
+== 7. what this lab ran and billed
+  QUERY: 25 jobs, billed 595,591,168 bytes (568.0 MiB), slot time 0.02 slot-hours
+
+== 8. clean up
+dataset nl_scratch_ch14 deleted
+datasets named nl_scratch_ch14*: []

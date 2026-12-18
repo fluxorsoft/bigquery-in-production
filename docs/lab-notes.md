@@ -693,6 +693,46 @@ Exact errors:
 - (Trial) a `{layout}` placeholder inside a SQL comment was filled with a two-line layout and broke the statement:
   `Syntax error: Unexpected keyword CLUSTER at [3:1]`. Placeholders stay out of comments.
 
+## Chapter 14: modern GoogleSQL
+
+What ran (`labs/ch14/run.sh`, recorded 2026-12-18, ended 02:47 UTC, after one trial run): the five busiest docks of
+June 2022 in classic SQL (`classic.sql`) and pipe syntax (`pipe.sql`); reusing a column alias; a bike's previous trip
+with `LAG` (`bike_moves.sql`) and `QUALIFY` (`last_trip_qualify.sql`); a SQL UDF, a table-valued function, a
+JavaScript UDF, a Python UDF, a procedure with `MERGE` (`routines.sql`) called from a script with a loop and an
+exception handler (`script.sql`); multi-statement transactions.
+
+Measured:
+- **Classic and pipe give the same answer and the same cost:** both processed 29.0 MiB, billed 30 MiB, one stage,
+  slot-ms medians 478 and 377 (three runs). Dock 191 (z-12) was busiest: 11,527 trips, 38.6 minutes on average.
+- **Reusing an alias in the same SELECT list is refused** in classic SQL (below). In pipe syntax `|> EXTEND duration /
+  60 AS minutes |> EXTEND ROUND(minutes * 2, 1) AS doubled` works: each step can use the columns the step before
+  made.
+- `LAG` over each bike's June 2022 trips: 1,256,533 trips had a previous trip; **47,976 (3.8%) started at a
+  different dock from where the bike last ended** (moved by a van, a repair or a gap in the data); median idle time
+  between rides 74 minutes. Billed 49 MiB in the trial run (the recorded run hit the result cache: billed 0).
+- `QUALIFY ROW_NUMBER() OVER (PARTITION BY bike_id ORDER BY end_date DESC) = 1` gives each bike's last trip without
+  a subquery (39 MiB in the trial run). Trips that start in June can end in July: the last ended 2022-07-05 18:33.
+- SQL UDF `fare_pence` (invented fare): 1,700 s gives 165, 1,900 s gives 330, a member 0. Table function
+  `trips_from_dock(191, '2022-06-01', '2022-06-30')`: 11,527 trips, 5,699 bikes, billed 28 MiB.
+- **JavaScript and Python UDFs** gave the same headings on three trips (91, 288, 236). The Python UDF's `CREATE
+  FUNCTION` took **124.4 s** the first time (trial run) and 2.4 s in the recorded run; the query that called both
+  UDFs on three rows took 21.4 s (trial) and 14.9 s (recorded), billed 20 MiB. Python UDFs ran in `EU` with
+  `runtime_version = 'python-3.11'` and no connection. The Python UDF's own compute charge was not read from billing.
+- The script (a `WHILE` loop over 7 days calling the `MERGE` procedure, then a deliberate `ERROR()` caught by
+  `EXCEPTION WHEN ERROR`): 10 child jobs (MERGE and SELECT), billed 140 MiB (each child at least 10 MiB), about 16 s.
+  First run changed 5,508 rows; **the second run changed 0** (the MERGE only updates rows whose count differs). The
+  handler read `@@error.message`: `Query error: a deliberate failure inside the script at [11:3]`.
+- Transactions on the daily counts: transaction 1 (DELETE of 20 rows with fewer than 10 trips, UPDATE, COMMIT)
+  left 2022-06-01 with 768 rows and 37,647 trips (was 788 and 37,780); transaction 2 (DELETE of 2022-06-02, then an
+  error, `ROLLBACK TRANSACTION` in the handler) left 2022-06-02 untouched at 788 rows and 44,864 trips. A TEMP table
+  inside a transaction is accepted; `CREATE TABLE` is refused (below).
+- Whole lab: 25 query jobs billed 568 MiB (recorded run; 666 MiB in the trial).
+
+Exact errors:
+- Alias reuse: `Unrecognized name: minutes at [1:34]`.
+- DDL in a transaction: `Query error: DDL statements are not supported in a transaction, except for those creating
+  or droping temporary tables or temporary functions. at [2:7]` (the spelling "droping" is BigQuery's).
+
 ## Chapter 17: editions, slots and reservations
 
 What ran (`labs/ch17/run.sh`, recorded 2026-12-18 01:41 to 01:51 UTC after three trial runs): three heavy queries

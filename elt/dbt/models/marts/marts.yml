@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: trips_per_zone_hour
+    description: "Trips per zone per hour: the planning team's question Q2. Incremental: each run adds the new hours."
+    columns:
+      - name: zone_id
+        tests: [not_null]
+      - name: hour
+        tests: [not_null]
+      - name: trips
+        tests: [not_null]
+  - name: bike_utilisation
+    description: "Each vehicle's use per day: trips, minutes ridden and the share of the day in use."
+    columns:
+      - name: bike_id
+        tests: [not_null]
+      - name: day
+        tests: [not_null]
+  - name: dock_balance
+    description: "Each dock's balance per day: bikes ridden away, ridden in and moved by the vans."

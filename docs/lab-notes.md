@@ -1186,6 +1186,41 @@ Measured:
   after about 20 minutes.
 - Lab total: 676 MiB billed (free tier).
 
+## Chapter 20: transformations with Dataform and dbt
+
+What ran (`labs/ch20/run.sh`, recorded 2026-12-18 02:32:31 to 02:38:11 UTC): the same project written twice, in
+`elt/dataform` (Dataform core 3.0.0) and `elt/dbt` (dbt Core 1.12.8, dbt-bigquery 1.12.5, run locally): a staging table
+of docks with their zone (`ST_CONTAINS`), a staging view of trips (no rider id), three marts (trips per zone per hour,
+incremental by hour; bike utilisation; dock balance) and the same tests. Dataform ran in a repository in
+europe-west4 with no git remote, as its own service account (Job User, WRITER on its two datasets, READER on the
+sources); dbt ran as the person with the gcloud token (`method: oauth-secrets`). Both wrote to `EU`.
+
+Measured (recorded run):
+- **Dataform first run (full refresh, up to 2026-12-13): 22 s**, every action SUCCEEDED but the one assertion that
+  fails on purpose (`every_trip_priced`: "Query error: Assertion failed, expected zero rows. at [22:7]"); the
+  invocation is reported FAILED. **dbt `build --full-refresh`: 25 s wall, 14.06 s inside dbt, exit 0, PASS=20 WARN=1**
+  (the same rule as a test with `severity: warn`: "Got 79393 results, configured to warn if != 0"). 79,393 members'
+  classic bike trips under 30 minutes cost 0: by design, so the rule is wrong, not the data.
+- **Parity: all four tables EQUAL row for row (fingerprints)**: stg_docks 800, trips_per_zone_hour 8,475,
+  bike_utilisation 63,666, dock_balance 10,338. After one more day (up to 2026-12-14) by incremental runs: 800, 9,145,
+  68,964, 11,133, still EQUAL.
+- **Incremental MERGE into trips_per_zone_hour: both tools processed 0.7 MiB and billed 30.0 MiB** (the 10 MiB per
+  table minimum), Dataform 8.1 slot-s, dbt 9.3 slot-s.
+- Both put the same description, day partitioning on `hour` and clustering on `zone_id` on the table. Dataform keeps
+  each assertion as a view in its assertion dataset (9 views; the failing one returns 79,393 rows); dbt keeps nothing
+  in BigQuery (`store_failures: false`), its results are in `target/run_results.json`.
+- **Jobs: Dataform's runner 145 jobs (32 failed), 920 MiB billed, 157 slot-s; dbt and the lab 61 jobs (0 failed), 690
+  MiB billed, 73 slot-s; total 1.57 GiB billed** (USD 0.0096 at list price, 0 inside the free tier). Dataform itself
+  is free.
+- **28 of Dataform's failed jobs are harmless**: "Access Denied: Project ...: User does not have
+  bigquery.datasets.create permission" (SCRIPT jobs). Dataform tries to create the target datasets on every run; the
+  runner was given WRITER on existing datasets, not the project-level create. The actions still succeed. Worth a
+  "What can go wrong": they show up in any failed-jobs alert.
+- Trial findings: a workspace called `main` is refused: "Workspace name must not be the same as the remote default
+  branch name" (renamed `dev`). The Dataform service agent needs Token Creator on the runner account (strict act-as),
+  and the grant takes a minute or two to apply (the lab waits 120 s). dbt prints colour codes into a recorded file
+  unless run with `--no-use-colors`.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

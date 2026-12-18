@@ -1,0 +1,14 @@
+config {
+  type: "table",
+  description: "Every dock (a London cycle hire station) with the Northlight zone it sits in.",
+  columns: {
+    dock_id: "The station id, as published",
+    zone_id: "Northlight's zone, z-00 to z-29"
+  },
+  assertions: { uniqueKey: ["dock_id"], nonNull: ["dock_id", "zone_id"] }
+}
+
+SELECT s.id AS dock_id, s.name AS dock_name, s.docks_count, z.zone_id
+FROM ${ref("stations")} AS s
+JOIN ${ref("zones")} AS z
+  ON ST_CONTAINS(z.boundary, ST_GEOGPOINT(s.longitude, s.latitude))

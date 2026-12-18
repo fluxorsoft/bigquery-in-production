@@ -1,0 +1,23 @@
+# Northlight's staging and marts in dbt Core: the same tables as elt/dataform, file for file.
+name: northlight
+version: "1.0.0"
+config-version: 2
+profile: northlight
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+vars:
+  until_day: "2026-12-14"
+
+models:
+  northlight:
+    +persist_docs: {relation: true, columns: true}
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+
+tests:
+  northlight:
+    +store_failures: false

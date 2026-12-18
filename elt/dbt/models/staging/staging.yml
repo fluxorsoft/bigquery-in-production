@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: stg_docks
+    description: Every dock (a London cycle hire station) with the Northlight zone it sits in.
+    columns:
+      - name: dock_id
+        description: The station id, as published
+        tests: [unique, not_null]
+      - name: zone_id
+        description: Northlight's zone, z-00 to z-29
+        tests: [not_null]
+  - name: stg_trips
+    description: "Northlight's trips with plain names and the start and end zone. No rider id: marts never need it."
+    columns:
+      - name: rental_id
+        tests: [unique, not_null]
+      - name: start_at
+        tests: [not_null]
+      - name: start_zone
+        tests: [not_null]

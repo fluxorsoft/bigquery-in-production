@@ -1,0 +1,19 @@
+config {
+  type: "incremental",
+  description: "Trips per zone per hour: the planning team's question Q2. Incremental: each run adds the new hours.",
+  uniqueKey: ["zone_id", "hour"],
+  bigquery: { partitionBy: "DATE(hour)", clusterBy: ["zone_id"] },
+  assertions: { uniqueKey: ["zone_id", "hour"], nonNull: ["zone_id", "hour", "trips"] }
+}
+
+SELECT
+  start_zone AS zone_id,
+  TIMESTAMP_TRUNC(start_at, HOUR) AS hour,
+  COUNT(*) AS trips,
+  COUNTIF(is_member) AS member_trips,
+  CAST(ROUND(AVG(duration_s)) AS INT64) AS avg_duration_s,
+  SUM(price_pence) AS revenue_pence
+FROM ${ref("stg_trips")}
+WHERE DATE(start_at) <= DATE '${dataform.projectConfig.vars.until_day}'
+${when(incremental(), `AND start_at >= (SELECT TIMESTAMP_ADD(MAX(hour), INTERVAL 1 HOUR) FROM ${self()})`)}
+GROUP BY zone_id, hour

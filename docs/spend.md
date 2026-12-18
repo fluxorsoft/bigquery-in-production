@@ -206,3 +206,13 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Service account `nl-ch18-meta` (Metadata Viewer and Job User for the storage views) | | 02:09 | 02:35 | 0 |
 | Project option `region-eu.enable_info_schema_storage` = TRUE (needed for `INFORMATION_SCHEMA.TABLE_STORAGE`) | | during the run, 02:09 to 02:35 | **stays on** | 0 |
 | Queries, copies and DML | 676 MiB billed | 02:09 | | 0 (free 1 TiB; USD 0.004 at list price) |
+
+### Chapter 20: Dataform and dbt
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Dataform repository `nl-ch20-repo` (europe-west4, no git remote) and workspace `dev` | | 02:32 | 02:38 | 0 |
+| Service account `nl-ch20-dataform`, Job User, READER on `northlight` and `northlight_landing`, Token Creator for the Dataform agent | | 02:32 | 02:38 | 0 |
+| Datasets `nl_scratch_ch20_dataform`, `_dataform_assertions`, `_dbt` | small (marts of a few thousand rows) | 02:32 | 02:38 | 0 |
+| Queries: Dataform's runner 145 jobs, dbt and the lab 61 jobs | 1.57 GiB billed | 02:32 | | 0 (free 1 TiB; USD 0.0096 at list price) |
+| Local dbt virtual environment `.venv-dbt` (in `.gitignore`) | | | stays on the laptop | 0 |

@@ -1,0 +1,169 @@
+started 2026-12-18 02:32:31 UTC
+
+== 1. Dataform's runner account and its grants, the datasets, the repository in europe-west4 with the files
+service account nl-ch20-dataform: created
+  BigQuery Job User on the project: granted
+  WRITER on nl_scratch_ch20_dataform: granted
+  WRITER on nl_scratch_ch20_dataform_assertions: granted
+  READER on northlight: granted
+  READER on northlight_landing: granted
+  Token Creator on the runner for the Dataform service agent: granted
+dataset nl_scratch_ch20_dbt for dbt (dbt runs as you)
+repository nl-ch20-repo in europe-west4 (no git remote): HTTP 200
+workspace dev: HTTP 200
+  8 files from elt/dataform written to the workspace
+  installNpmPackages: HTTP 200
+waiting 120 s: the Token Creator grant takes a minute or two to apply (spike)
+
+== 2. Dataform: compile and run everything (up to 2026-12-13)
+compiled with until_day=2026-12-13: core version 3.0.0, 0 errors
+  assertion: every_trip_priced, nl_scratch_ch20_dataform_bike_utilisation_assertions_rowConditions, nl_scratch_ch20_dataform_dock_balance_assertions_uniqueKey_0, nl_scratch_ch20_dataform_stg_docks_assertions_rowConditions, nl_scratch_ch20_dataform_stg_docks_assertions_uniqueKey_0, nl_scratch_ch20_dataform_stg_trips_assertions_rowConditions, nl_scratch_ch20_dataform_stg_trips_assertions_uniqueKey_0, nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_rowConditions, nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_uniqueKey_0
+  declaration: rebalancing_jobs, stations, trips, zones
+  incremental_table: trips_per_zone_hour
+  table: bike_utilisation, dock_balance, stg_docks
+  view: stg_trips
+Dataform first run (full refresh, up to 2026-12-13): FAILED in 22 s (invocation, as nl-ch20-dataform)
+  SUCCEEDED nl_scratch_ch20_dataform.bike_utilisation
+  SUCCEEDED nl_scratch_ch20_dataform.dock_balance
+  SUCCEEDED nl_scratch_ch20_dataform.stg_docks
+  SUCCEEDED nl_scratch_ch20_dataform.stg_trips
+  SUCCEEDED nl_scratch_ch20_dataform.trips_per_zone_hour
+  FAILED    nl_scratch_ch20_dataform_assertions.every_trip_priced  Query error: Assertion failed, expected zero rows. at [22:7]
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_bike_utilisation_assertions_rowConditions
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_dock_balance_assertions_uniqueKey_0
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_stg_docks_assertions_rowConditions
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_stg_docks_assertions_uniqueKey_0
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_stg_trips_assertions_rowConditions
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_stg_trips_assertions_uniqueKey_0
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_rowConditions
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_uniqueKey_0
+
+== 3. dbt Core: build everything (up to 2026-12-13)
+dbt --version: installed: 1.12.8; bigquery: 1.12.5 - Up to date!
+dbt build --full-refresh (up to 2026-12-13): exit 0 in 25 s (as you, with your gcloud token)
+  Running with dbt=1.12.8
+  Registered adapter: bigquery=1.12.5
+  1 of 21 OK created sql table model nl_scratch_ch20_dbt.stg_docks ............... [CREATE TABLE (800.0 rows, 51.8 KiB processed) in 2.73s]
+  3 of 21 PASS not_null_stg_docks_zone_id ........................................ [PASS in 0.92s]
+  4 of 21 PASS unique_stg_docks_dock_id .......................................... [PASS in 0.96s]
+  2 of 21 PASS not_null_stg_docks_dock_id ........................................ [PASS in 1.11s]
+  5 of 21 OK created sql view model nl_scratch_ch20_dbt.stg_trips ................ [CREATE VIEW (0 processed) in 1.63s]
+  7 of 21 PASS not_null_stg_trips_rental_id ...................................... [PASS in 1.32s]
+  8 of 21 PASS not_null_stg_trips_start_at ....................................... [PASS in 1.34s]
+  9 of 21 PASS not_null_stg_trips_start_zone ..................................... [PASS in 1.34s]
+  6 of 21 WARN 79393 every_trip_priced ........................................... [WARN 79393 in 1.35s]
+  10 of 21 PASS unique_stg_trips_rental_id ....................................... [PASS in 1.21s]
+  12 of 21 OK created sql table model nl_scratch_ch20_dbt.dock_balance ........... [CREATE TABLE (10.3k rows, 4.7 MiB processed) in 2.95s]
+  13 of 21 OK created sql incremental model nl_scratch_ch20_dbt.trips_per_zone_hour  [CREATE TABLE (8.5k rows, 5.4 MiB processed) in 3.36s]
+  11 of 21 OK created sql table model nl_scratch_ch20_dbt.bike_utilisation ....... [CREATE TABLE (63.7k rows, 6.2 MiB processed) in 3.45s]
+  14 of 21 PASS dock_balance_unique .............................................. [PASS in 0.78s]
+  17 of 21 PASS not_null_trips_per_zone_hour_zone_id ............................. [PASS in 0.80s]
+  16 of 21 PASS not_null_trips_per_zone_hour_trips ............................... [PASS in 0.89s]
+  15 of 21 PASS not_null_trips_per_zone_hour_hour ................................ [PASS in 0.91s]
+  18 of 21 PASS trips_per_zone_hour_unique ....................................... [PASS in 0.81s]
+  21 of 21 PASS not_null_bike_utilisation_day .................................... [PASS in 0.85s]
+  20 of 21 PASS not_null_bike_utilisation_bike_id ................................ [PASS in 0.88s]
+  19 of 21 PASS bike_utilisation_in_range ........................................ [PASS in 0.90s]
+  Finished running 1 incremental model, 3 table models, 16 data tests, 1 view model in 0 hours 0 minutes and 14.06 seconds (14.06s).
+  Completed with 1 warning:
+  [WARNING]: in test every_trip_priced (tests\every_trip_priced.sql)
+  [WARNING]: Got 79393 results, configured to warn if != 0
+  Done. PASS=20 WARN=1 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21
+
+== 4. parity: the same tables, row for row?
+  stg_docks            Dataform     800 rows  dbt     800 rows  fingerprints EQUAL
+  trips_per_zone_hour  Dataform   8,475 rows  dbt   8,475 rows  fingerprints EQUAL
+  bike_utilisation     Dataform  63,666 rows  dbt  63,666 rows  fingerprints EQUAL
+  dock_balance         Dataform  10,338 rows  dbt  10,338 rows  fingerprints EQUAL
+parity after the first runs: 4 of 4 tables identical, row for row
+
+== 5. one more day: incremental runs of both
+compiled with until_day=2026-12-14: core version 3.0.0, 0 errors
+  assertion: every_trip_priced, nl_scratch_ch20_dataform_bike_utilisation_assertions_rowConditions, nl_scratch_ch20_dataform_dock_balance_assertions_uniqueKey_0, nl_scratch_ch20_dataform_stg_docks_assertions_rowConditions, nl_scratch_ch20_dataform_stg_docks_assertions_uniqueKey_0, nl_scratch_ch20_dataform_stg_trips_assertions_rowConditions, nl_scratch_ch20_dataform_stg_trips_assertions_uniqueKey_0, nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_rowConditions, nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_uniqueKey_0
+  declaration: rebalancing_jobs, stations, trips, zones
+  incremental_table: trips_per_zone_hour
+  table: bike_utilisation, dock_balance, stg_docks
+  view: stg_trips
+Dataform incremental run (up to 2026-12-14): FAILED in 22 s (invocation, as nl-ch20-dataform)
+  SUCCEEDED nl_scratch_ch20_dataform.bike_utilisation
+  SUCCEEDED nl_scratch_ch20_dataform.dock_balance
+  SUCCEEDED nl_scratch_ch20_dataform.stg_docks
+  SUCCEEDED nl_scratch_ch20_dataform.stg_trips
+  SUCCEEDED nl_scratch_ch20_dataform.trips_per_zone_hour
+  FAILED    nl_scratch_ch20_dataform_assertions.every_trip_priced  Query error: Assertion failed, expected zero rows. at [22:7]
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_bike_utilisation_assertions_rowConditions
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_dock_balance_assertions_uniqueKey_0
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_stg_docks_assertions_rowConditions
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_stg_docks_assertions_uniqueKey_0
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_stg_trips_assertions_rowConditions
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_stg_trips_assertions_uniqueKey_0
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_rowConditions
+  SUCCEEDED nl_scratch_ch20_dataform_assertions.nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_uniqueKey_0
+dbt build (up to 2026-12-14): exit 0 in 22 s
+  Running with dbt=1.12.8
+  Registered adapter: bigquery=1.12.5
+  1 of 21 OK created sql table model nl_scratch_ch20_dbt.stg_docks ............... [CREATE TABLE (800.0 rows, 51.8 KiB processed) in 2.56s]
+  3 of 21 PASS not_null_stg_docks_zone_id ........................................ [PASS in 0.82s]
+  4 of 21 PASS unique_stg_docks_dock_id .......................................... [PASS in 0.91s]
+  2 of 21 PASS not_null_stg_docks_dock_id ........................................ [PASS in 0.94s]
+  5 of 21 OK created sql view model nl_scratch_ch20_dbt.stg_trips ................ [CREATE VIEW (0 processed) in 1.55s]
+  8 of 21 PASS not_null_stg_trips_start_at ....................................... [PASS in 1.07s]
+  9 of 21 PASS not_null_stg_trips_start_zone ..................................... [PASS in 1.09s]
+  6 of 21 WARN 79393 every_trip_priced ........................................... [WARN 79393 in 1.13s]
+  7 of 21 PASS not_null_stg_trips_rental_id ...................................... [PASS in 1.14s]
+  10 of 21 PASS unique_stg_trips_rental_id ....................................... [PASS in 0.95s]
+  12 of 21 OK created sql table model nl_scratch_ch20_dbt.dock_balance ........... [CREATE TABLE (11.1k rows, 4.7 MiB processed) in 2.68s]
+  11 of 21 OK created sql table model nl_scratch_ch20_dbt.bike_utilisation ....... [CREATE TABLE (69.0k rows, 6.7 MiB processed) in 3.09s]
+  13 of 21 OK created sql incremental model nl_scratch_ch20_dbt.trips_per_zone_hour  [MERGE (670.0 rows, 697.4 KiB processed) in 3.15s]
+  14 of 21 PASS dock_balance_unique .............................................. [PASS in 0.85s]
+  15 of 21 PASS bike_utilisation_in_range ........................................ [PASS in 0.87s]
+  17 of 21 PASS not_null_bike_utilisation_day .................................... [PASS in 0.86s]
+  16 of 21 PASS not_null_bike_utilisation_bike_id ................................ [PASS in 0.92s]
+  18 of 21 PASS not_null_trips_per_zone_hour_hour ................................ [PASS in 0.74s]
+  20 of 21 PASS not_null_trips_per_zone_hour_zone_id ............................. [PASS in 0.97s]
+  19 of 21 PASS not_null_trips_per_zone_hour_trips ............................... [PASS in 1.05s]
+  21 of 21 PASS trips_per_zone_hour_unique ....................................... [PASS in 0.98s]
+  Finished running 1 incremental model, 3 table models, 16 data tests, 1 view model in 0 hours 0 minutes and 12.93 seconds (12.93s).
+  Completed with 1 warning:
+  [WARNING]: in test every_trip_priced (tests\every_trip_priced.sql)
+  [WARNING]: Got 79393 results, configured to warn if != 0
+  Done. PASS=20 WARN=1 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21
+  Dataform MERGE                    into trips_per_zone_hour: processed 0.7 MiB, billed 30.0 MiB, 8.1 slot-s
+  dbt      MERGE                    into trips_per_zone_hour: processed 0.7 MiB, billed 30.0 MiB, 9.3 slot-s
+  Dataform trips_per_zone_hour now 9,145 rows up to 2026-12-14 23:00
+  dbt      trips_per_zone_hour now 9,145 rows up to 2026-12-14 23:00
+
+== 6. parity again
+  stg_docks            Dataform     800 rows  dbt     800 rows  fingerprints EQUAL
+  trips_per_zone_hour  Dataform   9,145 rows  dbt   9,145 rows  fingerprints EQUAL
+  bike_utilisation     Dataform  68,964 rows  dbt  68,964 rows  fingerprints EQUAL
+  dock_balance         Dataform  11,133 rows  dbt  11,133 rows  fingerprints EQUAL
+parity after the incremental runs: 4 of 4 tables identical, row for row
+
+== 7. what each tool records
+nl_scratch_ch20_dataform.trips_per_zone_hour: description "Trips per zone per hour: the planning team's question Q2. Incremental: each run adds the new hours."; partitioning DAY on hour; clustering ['zone_id']; labels {}
+nl_scratch_ch20_dbt.trips_per_zone_hour: description "Trips per zone per hour: the planning team's question Q2. Incremental: each run adds the new hours."; partitioning DAY on hour; clustering ['zone_id']; labels {}
+Dataform keeps each assertion as a view in nl_scratch_ch20_dataform_assertions (9): every_trip_priced, nl_scratch_ch20_dataform_bike_utilisation_assertions_rowConditions, nl_scratch_ch20_dataform_dock_balance_assertions_uniqueKey_0, nl_scratch_ch20_dataform_stg_docks_assertions_rowConditions, nl_scratch_ch20_dataform_stg_docks_assertions_uniqueKey_0, nl_scratch_ch20_dataform_stg_trips_assertions_rowConditions, nl_scratch_ch20_dataform_stg_trips_assertions_uniqueKey_0, nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_rowConditions, nl_scratch_ch20_dataform_trips_per_zone_hour_assertions_uniqueKey_0
+  the failing rule's view returns 79,393 rows: members' classic bike trips under 30 minutes cost 0
+dbt keeps no test objects in BigQuery here (store_failures: false); its results are in target/run_results.json
+  last dbt run: 21 nodes, {'success': 5, 'pass': 15, 'warn': 1}
+
+== 8. what this lab ran and billed
+  Dataform (runner account)    145 jobs (32 failed), billed 920.0 MiB, slot time 157 s
+  dbt and the lab (you)         61 jobs (0 failed), billed 690.0 MiB, slot time 73 s
+    Dataform's failed jobs: 28 x SCRIPT accessDenied: Access Denied: Project your-project-id: User does not have bigquery.datasets.create permission in project your-project-id.
+    Dataform's failed jobs: 2 x SCRIPT invalidQuery: Query error: Assertion failed, expected zero rows. at [22:7]
+    Dataform's failed jobs: 2 x ASSERT invalidQuery: Assertion failed, expected zero rows.
+  total billed 1.57 GiB: USD 0.0096 at list price, 0 inside the free 1 TiB; Dataform itself is free (it bills only the BigQuery jobs it runs)
+
+== 9. clean up: repository, runner account, grants, datasets (and the listing that proves it)
+Dataform workspace deleted (HTTP 200), repository nl-ch20-repo deleted (HTTP 200)
+runner nl-ch20-dataform: READER on the sources removed, Job User removed, account deleted
+datasets nl_scratch_ch20_dataform, nl_scratch_ch20_dataform_assertions, nl_scratch_ch20_dbt deleted
+Dataform repositories in europe-west4: []
+datasets named nl_scratch_ch20*: []
+service accounts named nl-ch20-dataform: []
+project IAM bindings naming nl-ch20-dataform: 0
+northlight access entries naming nl-ch20-dataform: 0
+northlight_landing access entries naming nl-ch20-dataform: 0
+ended 02:38:11 UTC

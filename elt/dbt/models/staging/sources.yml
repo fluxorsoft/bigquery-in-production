@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: northlight
+    description: Northlight's modelled core (chapter 3 and 5); the generated trips, the docks and the zones.
+    tables:
+      - name: trips
+      - name: stations
+      - name: zones
+  - name: northlight_landing
+    tables:
+      - name: rebalancing_jobs

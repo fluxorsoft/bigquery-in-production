@@ -1,0 +1,16 @@
+# Connection settings for dbt. Nothing secret is stored here: the project and an access token come from the
+# environment (labs/ch20 sets BQP_PROJECT and BQP_DBT_TOKEN from `gcloud auth print-access-token`).
+northlight:
+  target: lab
+  outputs:
+    lab:
+      type: bigquery
+      method: oauth-secrets
+      token: "{{ env_var('BQP_DBT_TOKEN') }}"
+      project: "{{ env_var('BQP_PROJECT') }}"
+      dataset: nl_scratch_ch20_dbt
+      location: EU
+      threads: 4
+      job_execution_timeout_seconds: 300
+      maximum_bytes_billed: 10737418240
+      priority: interactive

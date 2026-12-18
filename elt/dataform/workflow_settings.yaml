@@ -1,0 +1,9 @@
+# Northlight's staging and marts in Dataform. The lab (labs/ch20) uploads these files into a repository in
+# europe-west4 and compiles them with your project as the default database; the project below is a placeholder.
+defaultProject: your-project-id
+defaultLocation: EU
+defaultDataset: nl_scratch_ch20_dataform
+defaultAssertionDataset: nl_scratch_ch20_dataform_assertions
+dataformCoreVersion: 3.0.0
+vars:
+  until_day: "2026-12-14"

@@ -287,6 +287,138 @@ Measured:
   slot-ms).
 - Whole lab: 24 jobs, 7.64 GiB billed; the translation service is free.
 
+## Chapter 27: data quality, lineage and the catalog
+
+What ran (`labs/ch27/run.sh`, recorded 2026-12-17 23:58 to 2026-12-18 00:04 UTC, after two broken trial runs): the
+Knowledge Catalog service agent given read access to three tables; two data quality scans and one data profile
+scan created in europe-west4 (the tables are in the `EU` multi-region; scans are regional, so a region inside it);
+a three-step CTAS chain; the scans run and their results read; lineage read through the Data Lineage API; a
+catalog search; then the scans, grants and scratch dataset deleted. APIs `dataplex` and `datalineage` were already
+enabled in the project; nothing was enabled for the lab.
+
+Measured:
+- **The service agent did not exist.** The first grant failed: `IAM setPolicy failed for Table
+  ...northlight_landing.dock_status: Service account SERVICE_ACCOUNT[gcp-sa-dataplex] does not exist.` A project
+  that never ran a scan has no Knowledge Catalog service agent yet; the lab now calls Service Usage
+  `generateServiceIdentity` for `dataplex.googleapis.com` first. Even then, the grant on the second table was
+  refused once with the same message (propagation) and worked 10 s later. The grants are table-level `BigQuery
+  Data Viewer` on `dock_status`, `trips_history` and `stations` (the last because a SQL rule joins to it).
+- **Scan creation** took 11 to 13 s each (a long-running operation).
+- **Scan 1, `northlight_landing.dock_status`** (row filter `ts >= TIMESTAMP '2026-12-01'`): job SUCCEEDED, 9,564
+  rows, **overall failed, score 80**; COMPLETENESS 100, VALIDITY 75 (failed). Rules: `dock_id` not null, passed;
+  `bikes_available` at least 0, passed; `status` in (`in_service`, `out_of_service`), passed; the SQL assertion "a
+  dock cannot hold more bikes than it has stands" (a join of `${data()}` to `northlight.stations`), passed (no
+  rows); **the rule that fails on purpose** ("every reading has at least one bike", a row condition with threshold
+  1.0): **9,417 of 9,564 passed, pass ratio 0.9846, failed**. The result carries a `failingRowsQuery`; the lab ran it
+  (10 MiB billed): for example dock 94 at 23:27:47 with 0 bikes, 0 e-bikes, 28 empty stands.
+- **Scan 2, `northlight.trips_history`** (row filter June 2022): 1,268,701 rows, **passed, score 100** on all five
+  rules (`rental_id` unique; `end_station_id` not null; `duration` at least 0; `end_date >= start_date`; `bike_id`
+  not null at a 99% threshold). The real history is clean for that month on these rules.
+- A scan job takes about **30 s of run time** (start to end) but about **2 minutes from the `run` call** (queueing
+  before it starts); the lab polls every 20 s.
+- **Profile scan of `northlight.stations`**: SUCCEEDED (5 s of run time, 22 s from the call), 800 rows, 13 fields:
+  for example `docks_count` average 26.33, max 64, top values 24 (77 stations), 18 (58), 21 (55); `removal_date` null
+  ratio 0.99625. A minimum of 0 is not in the API's JSON (zero values are left out), so `docks_count` shows no min.
+- **CTAS chain** (June 2022, then trips per dock per day, then the ten busiest docks; one script): 118 MiB billed,
+  6.0 s. Busiest: 191 Hyde Park Corner (11,527 trips), 303 Albert Gate (6,880), 307 Black Lion Gate (6,178).
+- **Lineage** (Data Lineage API, location `eu`, `searchLinks` by fully qualified name `bigquery:PROJECT.dataset.table`):
+  **first visible 216 s after the CTAS chain** in the trial run; the full chain upstream of `ch27_busiest_docks`:
+  `ch27_station_day` and `northlight.stations` -> `ch27_busiest_docks`; `ch27_trips_2022_06` -> `ch27_station_day`;
+  `northlight.trips_history` -> `ch27_trips_2022_06`. Downstream of `trips_history` the API also found the
+  chapter 8 table `nl_scratch_ch08.trips_monthly`, deleted hours earlier: **lineage outlives the tables**. The
+  process behind a link is named `Query`, origin `BIGQUERY`, with attributes `bigquery_job_id` and
+  `bigquery_parent_job_id`, and one run COMPLETED. Note for the chapter: in the recorded run the links were already
+  there (2 s), because the trial run had made tables with the same names; the run shown is the trial's (23:46 UTC).
+- **Catalog search** (`searchEntries`, location `global`, query `dock_status`): 1 result, entry type
+  `bigquery-table`, `bigquery:your-project-id.northlight_landing.dock_status`.
+- Our own query jobs: 6, 256 MiB billed (free tier). The scans' work is not in our `JOBS` view: it is billed as
+  Knowledge Catalog premium processing in DCU-hours.
+
+Surprises and exact errors:
+- **Dataplex API quota:** the second trial run polled long-running operations every 3 s and was stopped by `429
+  Quota exceeded for quota metric 'API requests without their own specific quota config' and limit 'API requests
+  without their own specific quota config per minute per user per region' of service 'dataplex.googleapis.com'`.
+  The clean-up then failed on the same quota and left one scan and three grants behind (removed by the next run).
+  The lab now backs off on 429 and polls every 10 to 20 s. Worth a "What can go wrong" box.
+- `GET .../locations/europe-west4/operations` returned `500 INTERNAL` once; not needed by the lab.
+- Price (Cloud Billing Catalog, 2026-12-17): Dataplex premium processing in europe-west4 USD 0.098 per DCU-hour
+  (data quality and profile scans), standard processing USD 0.066. The API does not report the DCUs a scan used;
+  see docs/spend.md for the estimate and the billing export.
+
+## Chapter 31: generative AI and vector search in SQL
+
+What ran (`labs/ch31/run.sh`, recorded 2026-12-17 23:58 to 2026-12-18 00:02 UTC): 300 rows of generated rider
+feedback (`northlight_landing.feedback`, a fixed sample by `FARM_FINGERPRINT`); a Cloud resource connection
+`nl-ch31-ai` in `EU` whose service account got `Vertex AI User` on the project and `Storage Object Viewer` on the raw
+bucket (both removed at the end); six synthetic damage photos in the raw bucket; AI.GENERATE, a remote model with
+ML.GENERATE_TEXT, AI.CLASSIFY, AI.IF with AI.SCORE, AI.AGG; a remote embedding model with ML.GENERATE_EMBEDDING,
+AI.EMBED and VECTOR_SEARCH; a vector index; photos as ObjectRef values. Endpoint `gemini-3.5-flash-lite` (the
+documented default for AI.GENERATE, named explicitly) and `text-embedding-005`. No API was enabled (aiplatform was
+already on).
+
+Measured:
+- The sample: 300 rows, 228 distinct texts (the generator uses templates), 160 rated 1 or 2, 16,621 characters.
+- **AI.GENERATE with `output_schema => 'topic STRING, sentiment STRING, vehicle_id INT64'`** on 300 rows: **all 300
+  answered, 0 failed, 2.2 s** (22.3 slot-seconds), model version `gemini-3.5-flash-lite`; tokens from
+  `full_response`: **prompt 44,559, output 9,382, thinking 0**. Topics: praise/positive 56, dock/negative 41,
+  other/negative 31, brakes/negative 31, chain/negative 29, payment/positive 28, payment/negative 28, tyres/neutral
+  22. **Vehicle id: 134 of the 134 texts that name a vehicle got the right id back.** Texts with no vehicle came
+  back with `vehicle_id = 0`, not NULL (the schema allowed NULL): check before trusting a zero. Once the model
+  answered a topic outside the list ("motor"): the output schema fixes the type, not the allowed values.
+- **Remote model + ML.GENERATE_TEXT** (`CREATE MODEL ... REMOTE WITH CONNECTION ... OPTIONS (ENDPOINT =
+  'gemini-3.5-flash-lite')`, temperature 0.2, 80 output tokens) on 5 low-rated rows: polite replies, 3.2 s. Two of
+  the five replies **promised refunds** ("I have just initiated a refund") that nobody made: a reason to keep a
+  person in the loop for anything sent to riders.
+- **AI.CLASSIFY** into nine fixed topics: 300 rows in 2.0 s; agreed with AI.GENERATE on **258 of 300**. Biggest
+  difference: AI.CLASSIFY put 25 rows in "battery or motor", AI.GENERATE 5 (it said "other" or "motor" for "scooter
+  cut out"); "No bikes at Tower Wharf ... at 8 in the morning" was "other" for AI.CLASSIFY, "dock" for AI.GENERATE.
+- **AI.IF as a WHERE filter, AI.SCORE in the SELECT** ("could make the vehicle unsafe"; urgency 1 to 10): **kept 134
+  of 300**, from 5 comment templates; urgency 1.0 to 10.0; the five most urgent were all "Scooter ... cut out in the
+  middle of the road" at 10.0. This was the slow step: **116 s, 1,917 slot-seconds**.
+- **AI.AGG** per channel over the rows rated 1 or 2 (app 120, web 40): one three-bullet summary per channel in 1.2 s
+  (brakes, chains and scooters cutting out; charged twice; full or empty docks).
+- **Embeddings:** remote model `text-embedding-005` and ML.GENERATE_EMBEDDING (`RETRIEVAL_DOCUMENT`): 300 of 300
+  rows, **768 dimensions**, 8.6 s. **VECTOR_SEARCH** with the question embedded by **AI.EMBED** (`RETRIEVAL_QUERY`),
+  cosine, top 5: "the brakes do not work properly" found five "The brakes on bike ... felt weak going downhill"
+  (distance 0.3126 to 0.3159); "I was charged twice" found five "The app charged me twice" (0.3042 to 0.3111). 10 MiB
+  billed each.
+- **Vector index on 300 rows: refused.** `CREATE VECTOR INDEX ... OPTIONS (index_type = 'IVF', distance_type =
+  'COSINE')`: `BadRequest: Total rows 300 is smaller than min allowed 5000 for CREATE VECTOR INDEX query with the IVF
+  index type. Please use VECTOR_SEARCH table-valued function directly to perform the similarity search.`
+- **Photos as ObjectRef** (`OBJ.MAKE_REF(uri, connection)` inside AI.GENERATE, output schema `brake_cable_cut BOOL,
+  tyre_flat BOOL, other_damage STRING`), six PNGs drawn by the lab (640 x 420, 49 KiB in all; file names say what
+  was drawn): 3.5 s, 0 bytes billed; tokens prompt 7,338, output 203. Answers: intact bike, no damage (right);
+  chain off: "chain is broken and hanging" (right); no saddle: "Missing saddle" (right); cable cut and flat tyre:
+  cable cut true, tyre flat false (half right); cable cut alone: false (wrong); flat front tyre alone: false
+  (wrong). **Two of the four drawn faults on the cable and tyre were missed.** The drawings are crude on purpose; the
+  chapter should say the result is about a lab drawing, and that real photos need a test set before anyone trusts a
+  yes or no.
+- Whole lab: 26 query jobs, about 270 MiB billed (the 10 MiB minimum per query; free tier); 2,000 slot-seconds,
+  nearly all in AI.IF with AI.SCORE.
+- **Launch stages** (BigQuery release notes and reference pages, read 2026-12-17): AI.GENERATE **GA** (18 November
+  2025: "This function is generally available (GA)"; AI.EMBED and AI.SIMILARITY were Preview in the same note);
+  field descriptions in an output schema for AI.GENERATE and AI.GENERATE_TABLE GA 12 February 2026; ML.GENERATE_TEXT and ML.GENERATE_EMBEDDING GA, with
+  AI.GENERATE_TEXT and AI.GENERATE_EMBEDDING named their newer, preferred forms (18 November 2025); AI.IF, AI.SCORE,
+  AI.CLASSIFY **GA** on 13 April 2026 (Preview from 27 October 2025); AI.AGG **GA** 13 October 2026; AI.EMBED and
+  AI.SIMILARITY GA (23 March 2026); ObjectRef values passed straight to AI functions GA (12 June 2026); OBJ.LIST GA
+  (30 September 2026); **AI indexes for AI.SEARCH: Preview** (19 November 2026); "optimized mode" for AI.IF and
+  AI.CLASSIFY GA (17 November 2026); Google Drive ObjectRefs Preview with allowlisting (1 December 2026). The
+  reference pages carry no Preview banner on AI.GENERATE, AI.CLASSIFY, AI.IF, AI.SCORE, AI.AGG, AI.EMBED.
+- The AI.GENERATE page: with no endpoint, "BigQuery ML selects a recent stable version of Gemini"; "The default
+  endpoint is gemini-3.5-flash-lite"; with no connection, the query uses your own credentials (end-user
+  credentials, since 22 January 2026 for AI.IF, AI.SCORE and AI.CLASSIFY too).
+- Prices (Cloud Billing Catalog, 2026-12-17): Gemini 3.5 Flash Lite regional text input USD 0.33 per million tokens,
+  output USD 2.75 per million (global endpoint 0.30 and 2.50); image input 0.33 per million; embeddings for text
+  USD 0.025 per million characters.
+
+Surprises and exact errors:
+- The first trial run failed on its very first query: `400 Cannot run query: project does not have the reservation
+  in the data region or no slots are configured`. Another lab (chapter 17) had assigned the whole project's QUERY
+  jobs to its baseline-0 reservation at that moment. A project-level QUERY assignment moves **every** query of the
+  project, including other people's, onto that reservation: the chapter 17 and 24 text should say so. The four
+  paid labs here then waited for "no QUERY assignment in EU" before starting.
+- AI.CLASSIFY, AI.IF, AI.SCORE and AI.AGG return no token counts; docs/spend.md estimates them from the characters.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

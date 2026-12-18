@@ -1,0 +1,87 @@
+started 2026-12-17 23:58:03 UTC
+
+== 1. the scans read the tables as the Knowledge Catalog service agent: table-level grants
+Knowledge Catalog service agent: SERVICE_ACCOUNT[gcp-sa-dataplex]
+granted BigQuery Data Viewer on northlight_landing.dock_status to the Knowledge Catalog service agent (SERVICE_ACCOUNT[gcp-sa-dataplex])
+granted BigQuery Data Viewer on northlight.trips_history to the Knowledge Catalog service agent (SERVICE_ACCOUNT[gcp-sa-dataplex])
+granted BigQuery Data Viewer on northlight.stations to the Knowledge Catalog service agent (SERVICE_ACCOUNT[gcp-sa-dataplex])
+
+== 2. two data quality scans and one profile scan, created in europe-west4 (inside EU)
+created scan nl-ch27-dq-dock-status on northlight_landing.dock_status in europe-west4 (11 s)
+created scan nl-ch27-dq-trips-history on northlight.trips_history in europe-west4 (11 s)
+created scan nl-ch27-profile-stations on northlight.stations in europe-west4 (11 s)
+
+== 3. a CTAS chain for lineage (runs while the scans are new)
+CTAS chain (3 statements): bytes_processed=101,903,982 bytes_billed=123,731,968 (118.0 MiB) slot_ms=9,670 elapsed_s=6.0 cache_hit=None
+  191 Hyde Park Corner, Hyde Park: 11,527 trips in June 2022
+  303 Albert Gate, Hyde Park: 6,880 trips in June 2022
+  307 Black Lion Gate, Kensington Gardens: 6,178 trips in June 2022
+
+== 4. run the data quality scans and read the results
+
+nl-ch27-dq-dock-status: job SUCCEEDED in 125 s (started 00:00:09, ended 00:00:39 UTC)
+  overall passed=False score=80 rows scanned=9564
+  dimension COMPLETENESS: passed=True score=100
+  dimension VALIDITY: passed=False score=75
+  rule dock-id-present (nonNullExpectation): passed=True evaluated=9564 passed_rows=9564 null=- pass_ratio=1
+  rule bikes-not-negative (rangeExpectation): passed=True evaluated=9564 passed_rows=9564 null=- pass_ratio=1
+  rule status-known (setExpectation): passed=True evaluated=9564 passed_rows=9564 null=- pass_ratio=1
+  rule no-more-bikes-than-stands (sqlAssertion): passed=True evaluated=- passed_rows=- null=- pass_ratio=-
+  rule never-empty-on-purpose (rowConditionExpectation): passed=False evaluated=9564 passed_rows=9417 null=- pass_ratio=0.9846298619824341
+    failing rows query: WITH `9c92a6ff-e6b8-4f3e-8fe6-9152070ad074` AS (SELECT * FROM `your-project-id.northlight_landing.dock_status` WHERE (ts >= TIMESTAMP '2026-12-01')) SELECT * FROM `9c92a6ff-e6b8-4f3e-8fe6-9152070ad074` WHERE (NOT((bikes_available + ebikes_available > 0) IS TRUE));
+  failing rows: bytes_processed=382,560 bytes_billed=10,485,760 (10.0 MiB) slot_ms=48 elapsed_s=0.2 cache_hit=False
+    dock 94 at 2026-12-17 23:27:47: 0 bikes, 0 e-bikes, 28 empty stands
+    dock 147 at 2026-12-17 23:27:47: 0 bikes, 0 e-bikes, 16 empty stands
+    dock 169 at 2026-12-17 23:27:47: 0 bikes, 0 e-bikes, 18 empty stands
+
+nl-ch27-dq-trips-history: job SUCCEEDED in 122 s (started 00:02:08, ended 00:02:40 UTC)
+  overall passed=True score=100 rows scanned=1268701
+  dimension UNIQUENESS: passed=True score=100
+  dimension COMPLETENESS: passed=True score=100
+  dimension VALIDITY: passed=True score=100
+  rule rental-id-unique (uniquenessExpectation): passed=True evaluated=1268701 passed_rows=1268701 null=- pass_ratio=1
+  rule end-station-present (nonNullExpectation): passed=True evaluated=1268701 passed_rows=1268701 null=- pass_ratio=1
+  rule duration-not-negative (rangeExpectation): passed=True evaluated=1268701 passed_rows=1268701 null=- pass_ratio=1
+  rule ends-after-it-starts (rowConditionExpectation): passed=True evaluated=1268701 passed_rows=1268701 null=- pass_ratio=1
+  rule bike-id-present-99pct (nonNullExpectation): passed=True evaluated=1268701 passed_rows=1268701 null=- pass_ratio=1
+
+== 5. run the data profile scan
+
+nl-ch27-profile-stations: job SUCCEEDED in 23 s (started 00:03:21, ended 00:03:26 UTC)
+  rows 800; fields profiled 13
+  id (INTEGER): null_ratio=0 distinct_ratio=1 min=1 max=875 average=432.53625; top: 875 (1), 874 (1), 873 (1)
+  latitude (FLOAT): null_ratio=0 distinct_ratio=0.99875 min=51.452997 max=51.549369 average=51.50597747102669; top: 51.521564 (2), 51.549369 (1), 51.5487311915 (1)
+  docks_count (INTEGER): null_ratio=0 distinct_ratio=0.06 max=64 average=26.33000000000001; top: 24 (77), 18 (58), 21 (55)
+  terminal_name (STRING): null_ratio=0 distinct_ratio=1 minLength=3 maxLength=6; top: 999 (1), 998 (1), 997 (1)
+  removal_date (DATE): null_ratio=0.99625 distinct_ratio=0.00125 ; top: 2018-10-18 (3)
+
+== 6. lineage: upstream of the last table, through the Data Lineage API
+lineage for nl_scratch_ch27.ch27_busiest_docks visible 2 s after this step started
+  nl_scratch_ch27.ch27_station_day  ->  nl_scratch_ch27.ch27_busiest_docks
+  northlight.stations  ->  nl_scratch_ch27.ch27_busiest_docks
+  nl_scratch_ch27.ch27_trips_2022_06  ->  nl_scratch_ch27.ch27_station_day
+  northlight.trips_history  ->  nl_scratch_ch27.ch27_trips_2022_06
+downstream of northlight.trips_history (every lab so far): 2 links, e.g. nl_scratch_ch08.trips_monthly, nl_scratch_ch27.ch27_trips_2022_06
+the process behind nl_scratch_ch27.ch27_busiest_docks: 'Query', origin BIGQUERY, attributes ['bigquery_job_id', 'bigquery_parent_job_id']
+  run state COMPLETED, 23:46:27 to 23:46:28 UTC
+
+== 7. the catalog: search for a table by name
+catalog search 'dock_status': 1 results
+  bigquery-table: bigquery:your-project-id.northlight_landing.dock_status
+
+== 8. what this lab ran and billed
+  our QUERY jobs: 6, billed 256 MiB
+  the scans' own BigQuery work runs in the Knowledge Catalog's project and is billed as Dataplex premium processing (DCU-hours), not as our query bytes
+
+== 9. clean up: scans, grants, scratch dataset (and the listing that proves it)
+scan nl-ch27-dq-dock-status: deleted
+scan nl-ch27-dq-trips-history: deleted
+scan nl-ch27-profile-stations: deleted
+grant on northlight_landing.dock_status removed
+grant on northlight.trips_history removed
+grant on northlight.stations removed
+dataset nl_scratch_ch27 deleted
+data scans named nl-ch27 left in europe-west4: []
+tables still granted to the service agent: []
+datasets named nl_scratch_ch27: []
+ended 00:04:36 UTC

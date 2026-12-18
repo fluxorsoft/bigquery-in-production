@@ -1,0 +1,23 @@
+recorded 2026-12-18 05:02 UTC
+
+== 1. a scratch table
+scratch table nl_scratch_ch06.dock_status_where (EU), same schema as northlight_landing.dock_status
+
+== 2. from the laptop, twice
+laptop (outside Google Cloud): 12 appends of 797 rows = 9,564 rows; append round trip median 453 ms, slowest 994 ms, first 651 ms; all: 651, 218, 95, 478, 321, 453, 370, 110, 232, 861, 692, 994
+  queried 1.1 s after the last append: 9,564 rows visible
+laptop (outside Google Cloud): 12 appends of 797 rows = 9,564 rows; append round trip median 627 ms, slowest 950 ms, first 247 ms; all: 247, 844, 797, 950, 488, 309, 552, 650, 845, 432, 627, 472
+  queried 0.9 s after the last append: 9,564 rows visible
+
+== 3. Cloud Shell: copy the code, a venv with the two client libraries
+Python 3.12.3
+
+== 4. from Cloud Shell, twice
+Cloud Shell (Google Cloud, zone europe-west1-c): 12 appends of 797 rows = 9,564 rows; append round trip median 437 ms, slowest 966 ms, first 407 ms; all: 407, 709, 89, 602, 120, 966, 437, 442, 372, 122, 794, 66
+  queried 1.0 s after the last append: 9,564 rows visible
+Cloud Shell (Google Cloud, zone europe-west1-c): 12 appends of 797 rows = 9,564 rows; append round trip median 327 ms, slowest 903 ms, first 327 ms; all: 327, 316, 867, 295, 742, 777, 40, 81, 200, 903, 677, 172
+  queried 0.9 s after the last append: 9,564 rows visible
+
+== 5. clean up
+Cloud Shell folder removed
+deleted nl_scratch_ch06; datasets named nl_scratch_ch06*: []

@@ -1,0 +1,9 @@
+recorded 2026-12-18 04:59 UTC
+
+== 1. Cloud Shell: start it and find its address
+Cloud Shell is up (port 6000)
+
+== 2. bq --location=EU query --use_legacy_sql=false --dry_run 'SELECT * FROM ...cycle_hire', in Cloud Shell
+This is BigQuery CLI 2.1.42
+Query successfully validated. Assuming the tables are not modified, running this query will process 10275732558 bytes of data.
+exit status 0

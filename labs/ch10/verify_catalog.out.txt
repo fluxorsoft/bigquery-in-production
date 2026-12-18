@@ -1,0 +1,115 @@
+recorded 2026-12-18 05:10 UTC
+
+== 1. the APIs for the Lakehouse runtime catalog and serverless Spark
+enable biglake.googleapis.com: HTTP 200
+APIs on: biglake.googleapis.com, dataproc.googleapis.com (enabled by this lab: biglake.googleapis.com; disabled again at the end)
+
+== 2. the scratch bucket and the catalog with primary location EU (as recorded)
+bucket gs://<project>-nl-ch10-lake in europe-west4 (soft delete off) at 05:10:16 UTC
+catalog nl_ch10_lake: created at 05:10:18 UTC
+  read back: {"credential-mode": "CREDENTIAL_MODE_END_USER", "catalog-type": "CATALOG_TYPE_BIGLAKE", "default-location": "gs://<project>-nl-ch10-lake/warehouse", "storage-regions": ["europe-west4"], "replicas": [{"region": "EU"}], "description": "Northlight chapter 10", "restricted-locations-config": {"restricted-locations": ["gs://<project>-nl-ch10-lake/warehouse"]}}
+  Iceberg REST GET /v1/config: HTTP 200, defaults {'table-default.format-version': '2', 'snapshot-loading-mode': 'refs', 'prefix': 'projects/123456789012/catalogs/nl_ch10_lake'}, overrides {'prefix': 'projects/123456789012/catalogs/nl_ch10_lake', 'catalog_credential_mode': 'CREDENTIAL_MODE_END_USER'}
+  list catalogs on biglake.europe-west4.rep.googleapis.com: HTTP 200, []
+  list catalogs on biglake.eu.rep.googleapis.com: ConnectionError (no such endpoint)
+
+== 3. a second catalog over the same bucket, no primary location: which endpoints list it?
+create catalog nl_ch10_lake_noprimary over the same bucket, no primary_location: HTTP 200
+  read back: {'credential-mode': 'CREDENTIAL_MODE_END_USER', 'catalog-type': 'CATALOG_TYPE_BIGLAKE', 'default-location': 'gs://<project>-nl-ch10-lake/warehouse2', 'storage-regions': ['europe-west4'], 'replicas': [{'region': 'europe-west4'}], 'description': 'chapter 10 check, no primary location', 'restricted-locations-config': {'restricted-locations': ['gs://<project>-nl-ch10-lake/warehouse2']}}
+  nl_ch10_lake for comparison: replicas [{'region': 'EU'}], storage-regions ['europe-west4']
+  list catalogs on biglake.googleapis.com: HTTP 200, ['nl_ch10_lake', 'nl_ch10_lake_noprimary']
+  list catalogs on biglake.europe-west4.rep.googleapis.com: HTTP 200, ['nl_ch10_lake_noprimary']
+  nl_ch10_lake_noprimary deleted: HTTP 200
+
+== 4. network and service account (as recorded)
+network nl-ch10-net, subnet nl-ch10-subnet 10.10.0.0/24 in europe-west4 with Private Google Access, firewall nl-ch10-allow-internal (internal traffic only), at 05:11:19 UTC
+service account nl-ch10-spark created
+  project roles for it: roles/dataproc.worker, roles/biglake.editor, roles/serviceusage.serviceUsageConsumer
+  storage.objectAdmin on the scratch lake bucket only
+
+== 5. the Spark batch, its table created with gcp.biglake.bigquery-dml.enabled = true
+the job's CREATE TABLE now ends: TBLPROPERTIES ('format-version' = '2', 'write.parquet.compression-codec' = 'zstd', 'gcp.biglake.bigquery-dml.enabled' = 'true')
+  iceberg-spark-runtime-3.5_2.13-1.10.0.jar: 45.0 MiB from Maven Central to the bucket
+  iceberg-gcp-bundle-1.10.0.jar: 58.5 MiB from Maven Central to the bucket
+batch properties (the catalog named `lake` in Spark):
+  spark.sql.catalog.lake = org.apache.iceberg.spark.SparkCatalog
+  spark.sql.catalog.lake.type = rest
+  spark.sql.catalog.lake.uri = https://biglake.googleapis.com/iceberg/v1/restcatalog
+  spark.sql.catalog.lake.warehouse = bl://projects/your-project-id/catalogs/nl_ch10_lake
+  spark.sql.catalog.lake.header.x-goog-user-project = your-project-id
+  spark.sql.catalog.lake.rest.auth.type = org.apache.iceberg.gcp.auth.GoogleAuthManager
+  spark.sql.catalog.lake.io-impl = org.apache.iceberg.gcp.gcs.GCSFileIO
+  spark.sql.catalog.lake.rest-metrics-reporting-enabled = false
+  spark.sql.extensions = org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+  spark.driver.cores = 4
+  spark.executor.cores = 4
+  spark.executor.instances = 2
+  spark.dynamicAllocation.maxExecutors = 2
+batch nl-ch10-telemetry-1797570601 submitted at 05:12:55 UTC
+  +1 s: PENDING
+  +84 s: RUNNING
+  +146 s: SUCCEEDED
+  history: PENDING from 05:12:55
+  history: RUNNING from 05:14:05
+  usage known 187 s after the submit
+  approximate usage: 0.201 DCU-hours, 20.333 GB-hours of shuffle storage = about USD 0.0145
+  driver output (selected lines):
+    spark 3.5.3
+    namespaces: ['fleet']
+    append 1: 36000 rows in 15.1 s
+    append 2: 36000 rows in 8.7 s
+    rows in the table: 72000
+    snapshot 6945804811174895290: append, added 36000, total 36000
+    snapshot 4487361087991087887: append, added 36000, total 72000
+    data file 00000-26-d36750b9-2a98-44e6-9315-9ffdd3db1ffc-0-00001.parque: 36000 rows, 468749 bytes
+    data file 00000-8-2926f20c-d084-4157-a54d-9d1c2aeabba5-0-00001.parquet: 36000 rows, 468336 bytes
+    spark reads back: ebike 36000 readings, 14.0 km/h on average, lowest battery 13%
+    spark reads back: scooter 36000 readings, 14.0 km/h on average, lowest battery 11%
+  in the bucket under warehouse/: 2 Parquet data files (937,085 bytes), 7 metadata files; for example:
+    warehouse/fleet/telemetry/5i1p4m6w66v57ym8/data/ts_day=2026-12-17/00000-26-d36750b9-2a98-44e6-9315-9ffdd3db1ffc-0-00001.parquet
+    warehouse/fleet/telemetry/5i1p4m6w66v57ym8/data/ts_day=2026-12-17/00000-8-2926f20c-d084-4157-a54d-9d1c2aeabba5-0-00001.parquet
+    warehouse/fleet/telemetry/5i1p4m6w66v57ym8/metadata/00000-6b33564b-0000-24a0-b5a0-089e082ecf00.metadata.json
+    warehouse/fleet/telemetry/5i1p4m6w66v57ym8/metadata/00001-6b2920b8-0000-2eae-9991-088bc87a7ea9.metadata.json
+    warehouse/fleet/telemetry/5i1p4m6w66v57ym8/metadata/00002-6b21e2bb-0000-2d5c-86a7-30fd3812e0f0.metadata.json
+    warehouse/fleet/telemetry/5i1p4m6w66v57ym8/metadata/511b3e9d-8a46-4fd0-b41a-f8162c52ba49-m0.avro
+
+== 6. BigQuery reads, and tries to INSERT
+SELECT FROM nl_ch10_lake.fleet.telemetry (job location EU): bytes_processed=4,608,000 bytes_billed=10,485,760 (10.0 MiB) slot_ms=305 elapsed_s=0.7 cache_hit=False
+  ebike: 36,000 readings, 14.0 km/h, lowest battery 13%, 08:00 to 08:59 UTC
+  scooter: 36,000 readings, 14.0 km/h, lowest battery 11%, 08:00 to 08:59 UTC
+JOIN with northlight.vehicles (an EU native table): bytes_processed=2,448,000 bytes_billed=20,971,520 (20.0 MiB) slot_ms=612 elapsed_s=0.6 cache_hit=False
+  ebike PBSC_EBIKE: 36,000 readings, 3,616 under 30%
+  scooter SCOOTER: 36,000 readings, 4,983 under 30%
+  tables.get on the catalog table: type TABLE, 7 columns
+BigQuery writes back (INSERT, Preview): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=5,641 elapsed_s=2.9 cache_hit=False
+  rows now: 72,001
+  the same table from a europe-west4 job: REFUSED NotFound: Not found: Dataset your-project-id:nl_ch10_lake.fleet was not found in location europe-west4; reason: notFound, message: Not found: Dataset your-project-id:nl_ch10_lake.fleet was not found in location europe-west4
+
+== 7. what this run billed
+  QUERY: 4 jobs, billed 30.0 MiB
+  serverless Spark: 0.201 DCU-hours = about USD 0.013
+
+== 8. tear down, then list what is left
+batch nl-ch10-telemetry-1797570601 record deleted
+catalog table fleet.telemetry dropped: HTTP 200
+catalog namespace fleet dropped: HTTP 200
+catalog nl_ch10_lake deleted at 05:16:32 UTC (6 minutes old)
+bucket gs://<project>-nl-ch10-lake deleted (31 objects) at 05:16:34 UTC
+project grants for nl-ch10-spark removed: HTTP 200
+service account nl-ch10-spark deleted
+firewall deleted
+subnet deleted
+network deleted
+dataset nl_ch10_open deleted
+disable biglake.googleapis.com: HTTP 200
+bucket nl-ch10-lake: none
+raw bucket objects under iceberg/nl_ch10/: 0
+datasets named nl_ch10*: []
+connections in eu named nl_ch10*: []
+Lakehouse catalogs: HTTP 403 (API off)
+serverless Spark batches named nl-ch10*: HTTP 200 []
+networks named nl-ch10*: []
+firewalls named nl-ch10*: []
+subnets named nl-ch10*: []
+service accounts named nl-ch10*: []
+project IAM members containing nl-ch10: []
+biglake API: DISABLED; dataproc API: ENABLED

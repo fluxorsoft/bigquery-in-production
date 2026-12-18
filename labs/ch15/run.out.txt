@@ -83,4 +83,4 @@ INFORMATION_SCHEMA.JOBS rows from this lab with optimization_details: 3
 
 == 7. what this lab ran and billed
   QUERY: 24 jobs, billed 4,051,697,664 bytes (3.77 GiB), slot time 0.12 slot-hours
-  (queries run with JOB_CREATION_OPTIONAL and no job created do not appear in JOBS_BY_USER as jobs)
+  of which run without a job (JOB_CREATION_OPTIONAL, job_creation_reason.code IS NULL): 3

@@ -1,0 +1,39 @@
+recorded 2026-12-18 04:47 UTC
+
+== 1. reusable column aliases: off, on, back to NULL
+project option before: not set
+classic alias query, option off: REFUSED BadRequest: Unrecognized name: minutes at [1:34]; reason: invalidQuery, location: query, message: Unrecognized name: minutes at [1:34]
+ALTER PROJECT ... SET OPTIONS (`region-eu.reusable_column_aliases_mode` = "on"): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.2 cache_hit=False
+project option after ALTER: {'reusable_column_aliases_mode': 'ON'}
+classic alias query, option on, try 1: REFUSED BadRequest: Unrecognized name: minutes at [1:34]; reason: invalidQuery, location: query, message: Unrecognized name: minutes at [1:34]
+classic alias query, option on, try 2: REFUSED BadRequest: Unrecognized name: minutes at [1:34]; reason: invalidQuery, location: query, message: Unrecognized name: minutes at [1:34]
+classic alias query, option on, try 3: REFUSED BadRequest: Unrecognized name: minutes at [1:34]; reason: invalidQuery, location: query, message: Unrecognized name: minutes at [1:34]
+classic alias query, option on, try 4: bytes_processed=604,480 bytes_billed=10,485,760 (10.0 MiB) slot_ms=10 elapsed_s=0.2 cache_hit=False
+  {'minutes': 1.0, 'doubled': 2.0}
+ALTER PROJECT ... SET OPTIONS (`region-eu.reusable_column_aliases_mode` = NULL): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+project option after reset: {'reusable_column_aliases_mode': 'ON'}
+classic alias query, option reset: bytes_processed=604,480 bytes_billed=10,485,760 (10.0 MiB) slot_ms=5 elapsed_s=0.2 cache_hit=False
+
+== 2. the Python UDF again: what JOBS says it cost
+Python UDF (new dataset, so a new function): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=2.4 cache_hit=False
+  CREATE took 2.9 s on the clock
+Python UDF on three trips, run 1: bytes_processed=1,228,160 bytes_billed=20,971,520 (20.0 MiB) slot_ms=16,261 elapsed_s=15.5 cache_hit=False
+  trip 120808163: heading 91.0
+  trip 120808165: heading 288.0
+  trip 120808166: heading 236.0
+Python UDF on three trips, run 2: bytes_processed=1,228,160 bytes_billed=20,971,520 (20.0 MiB) slot_ms=4,646 elapsed_s=11.2 cache_hit=False
+  trip 120808163: heading 91.0
+  trip 120808165: heading 288.0
+  trip 120808166: heading 236.0
+JOBS, run 1: total_bytes_billed=20,971,520 total_slot_ms=16,261
+  external_service_costs=[{"external_service":"MANAGED_ROUTINE_EXECUTION","bytes_processed":null,"bytes_billed":null,"slot_ms":1000,"reserved_slot_count":null,"billing_method":"SERVICES_SKU"}]
+JOBS, run 2: total_bytes_billed=20,971,520 total_slot_ms=4,646
+  external_service_costs=[{"external_service":"MANAGED_ROUTINE_EXECUTION","bytes_processed":null,"bytes_billed":null,"slot_ms":1000,"reserved_slot_count":null,"billing_method":"SERVICES_SKU"}]
+
+== 3. the billing export: Python UDF build and execution rows
+billing export rows labelled goog-bq-feature-type = MANAGED_ROUTINE_*: 0
+latest export_time for the project: 2026-12-18 03:33 UTC
+
+== 4. clean up
+deleted nl_scratch_ch14; datasets named nl_scratch_ch14*: []
+project option now: not set

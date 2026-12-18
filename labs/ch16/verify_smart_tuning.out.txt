@@ -1,0 +1,19 @@
+recorded 2026-12-18 05:20 UTC
+
+== 1. the smart tuning example of the materialized-views-use page
+store_sales: 2 million generated rows: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=12,332 elapsed_s=2.7 cache_hit=False
+the page's materialized view: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.2 cache_hit=False
+  first refresh seen after 16 s
+page's 'Yes' query 1, run 1: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+page's 'Yes' query 1, run 2: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+page's 'Yes' query 1, run 3: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+page's 'Yes' query 2, run 1: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+page's 'Yes' query 2, run 2: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+page's 'Yes' query 2, run 3: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+page's 'No' query (reads net_paid), run 1: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+page's 'No' query (reads net_paid), run 2: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+page's 'No' query (reads net_paid), run 3: dry run would process 40.7 MiB; processed 40.7 MiB, billed 41.0 MiB; materializedViewStatistics "none"
+the view itself: 0.3 MiB; the base table 86.5 MiB
+
+== 2. clean up
+deleted nl_scratch_ch16; datasets named nl_scratch_ch16*: []

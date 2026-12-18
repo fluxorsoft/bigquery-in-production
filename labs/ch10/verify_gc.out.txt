@@ -1,0 +1,19 @@
+== verify_gc.py start
+dataset nl_scratch_ch10 (EU) and a fresh connection eu.nl_scratch_ch10_gc
+  grant on the bucket, try 1: BadRequest: Service account SERVICE_ACCOUNT[gcp-sa-bigquery-condel] does not exist.
+granted the connection's service account storage.objectAdmin on the raw bucket
+CREATE TABLE ... table_format = 'ICEBERG': bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.6 cache_hit=False
+  INSERT, try 1, 7 s after the grant: REFUSED Forbidden: Access Denied: BigQuery BigQuery: Permission denied while stat file. bqcx-123456789012-r4vl@gcp-sa-bigquery-c
+  (the first version of this script stopped here on its own bug, a step named list that hid Python's list(); the
+  refused INSERT's full message was: Permission denied while stat file. SERVICE_ACCOUNT[gcp-sa-bigquery-condel] does
+  not have storage.objects.get access to the Google Cloud Storage object ... trips_iceberg/data/...-f-00085-of-00209.parquet)
+
+== verify_gc.py list
+files under the prefix (2026-12-18 05:07 UTC): 196 data files, 1.52 GiB; 1 metadata files; oldest data file written 2026-12-18 05:07 UTC
+  table rows: 0
+
+== verify_gc.py insert
+INSERT, try 1, 0 s after this step began: bytes_processed=4,665,709,840 bytes_billed=4,666,163,200 (4.35 GiB) slot_ms=954,605 elapsed_s=5.4 cache_hit=False
+  rows inserted: 83,434,866
+day 0, after the INSERT (2026-12-18 05:07 UTC): 405 data files, 3.15 GiB; 1 metadata files; oldest data file written 2026-12-18 05:07 UTC
+  table rows: 83,434,866

@@ -227,6 +227,9 @@ Measured:
   round trip from the laptop median 311 to 554 ms over four runs, slowest 892 to 1,222 ms. A query **0.8 to 0.9 s
   after the last append saw all 9,564 rows**. Proto messages built in code from a `DescriptorProto` (no `.proto`
   file); `TIMESTAMP` sent as microseconds since the epoch.
+  Live check 2026-12-18 05:02 UTC (`labs/ch06/verify_live.sh`, scratch table): laptop medians 453 and 627 ms, slowest
+  994 and 950 ms; Cloud Shell (zone europe-west1-c) medians 437 and 327 ms, slowest 966 and 903 ms; fastest single
+  appends 95 ms (laptop) and 40 ms (Cloud Shell). Inside Google Cloud the median fell a little, the slow appends did not.
 - **Committed stream with offsets:** appends at offsets 0 and 100 accepted; the first batch again at offset 0 (a
   retry) refused with `AlreadyExists: The offset is within stream, expected offset 200, received 0`; a gap (offset
   300) refused with `OutOfRange: The offset is beyond stream, expected offset 200, received 300`; offset 200 then
@@ -298,6 +301,9 @@ Measured, part 1 (Storage Write API as a CDC writer):
   at least 10 minutes old); after waiting, `CHANGES(..., NULL, CURRENT_TIMESTAMP() - 601 s)`: INSERT 4,800, UPDATE 96,
   **DELETE 99** (an update shows as a DELETE of the old row plus an UPDATE; 96 + 3 real deletes); a forgotten rider's
   rows: `INSERT` then `DELETE`.
+  Live check 2026-12-18 04:55 UTC (`labs/ch07/verify_live.sh`): `CHANGES(TABLE ..., NULL, NULL)` and
+  `CHANGES(..., NULL, CURRENT_TIMESTAMP())` straight after the writes were **not** refused and already returned
+  INSERT 4,800, UPDATE 96, DELETE 99; the same at 2, 5, 10 and 11 minutes. The earlier refusal did not recur.
 
 Measured, part 2 (Cloud SQL and Datastream):
 - APIs: `sqladmin` was already enabled in the project (by other work); `datastream` was enabled for the lab and
@@ -764,10 +770,16 @@ Measured:
 - History-based optimisations: three runs of the same query each reported only `queryInfo.optimizationDetails =
   {'optimizations': [{'enhanced_vectorization': 'applied'}]}` (also in `INFORMATION_SCHEMA.JOBS_BY_USER.query_info`);
   no history-based optimisation was reported in this project in three runs. Whether the project has them turned on was not checked.
+  Live check 2026-12-18 04:51 UTC (`labs/ch15/verify_live.sh`): ten more runs, cache off, each billed 331.0 MiB and
+  each reported only `enhanced_vectorization`; still no history-based entry after 13 runs of the same text.
 - Short queries: with `Client(default_job_creation_mode="JOB_CREATION_OPTIONAL")`, `query_and_wait` returned the
   answer with `job_id` None and a `query_id`; round trip from the laptop median 0.14 s against 0.30 s with a job.
-  Such queries do not appear in `INFORMATION_SCHEMA.JOBS_BY_USER` with the lab's label.
-- Whole lab: 24 query jobs billed 3.77 GiB, 0.12 slot-hours.
+  Corrected 2026-12-18 after a live check: such queries **do** appear in `INFORMATION_SCHEMA.JOBS_BY_USER`, with the
+  query id as `job_id`, `job_creation_reason.code` NULL, the lab's label and 10 MiB billed each. The recorded run's
+  last step had printed a fixed note saying the opposite; re-reading JOBS_BY_USER for that run (02:48:36 to 02:49:26
+  UTC) showed that 3 of its 24 labelled jobs were these queries. `jobs()` now prints that count, and run.out.txt
+  carries the measured 3 in place of the old note.
+- Whole lab: 24 query jobs billed 3.77 GiB, 0.12 slot-hours (the three queries run without a job included).
 
 Exact errors: none.
 
@@ -1622,3 +1634,28 @@ Measured (recorded run):
    against the BigQuery rows for one BST day.
 7. The Marketplace listing's own licence text for `london_bicycles` (needs a signed-in console); TfL's terms are
    confirmed (spike).
+
+## Live checks after proofreading, chapters 1 to 16 (2026-12-18)
+
+- **ch03** (`labs/ch03/verify_live.sh`, Cloud Shell): `bq --location=EU query --use_legacy_sql=false --dry_run` on
+  `cycle_hire`: BigQuery CLI 2.1.42, "Query successfully validated ... will process 10275732558 bytes of data."
+- **ch05/ch01** (`labs/ch05/verify_live.sh`): `london_bicycles` has an empty description and no licence text in its
+  metadata; the Marketplace listing needs a signed-in console and was not read.
+- **ch08** (`labs/ch08/verify_live.sh`): an interactive translation job (workflow with a `Teradata2BigQuery_Translation`
+  task, SQL as a literal, `targetReturnLiterals`) COMPLETED in 3 s and returned `SELECT ... LIMIT 3` with
+  RelationNotFound and MissingMetadataError report lines. `translateQuery` (v2alpha) answers HTTP 400
+  `FAILED_PRECONDITION` "Precondition check failed." in both `eu` and `us`; the REST reference lists no such method.
+- **ch10** (`labs/ch10/verify_gc.sh`, `verify_catalog.sh`): a refused first INSERT (7 s after the bucket grant) left
+  196 data files, 1.52 GiB; after the retry 405 files, 3.15 GiB (day 0, 05:07 UTC; watched for 8 days). A catalog
+  without a primary location has replica europe-west4 and is listed on the europe-west4 endpoint; `nl_ch10_lake`
+  (replica EU) only on the global one. With `'gcp.biglake.bigquery-dml.enabled' = 'true'` in the Spark CREATE TABLE,
+  BigQuery's INSERT was accepted (72,001 rows).
+- **ch14** (`labs/ch14/verify_live.sh`): reusable column aliases took about 90 s to apply after `ALTER PROJECT` (three
+  refusals, then accepted) and some seconds to go after `= NULL`. The Python UDF query's `external_service_costs`:
+  `MANAGED_ROUTINE_EXECUTION`, 1,000 slot-ms, `SERVICES_SKU`. The billing export had no `MANAGED_ROUTINE_*` row yet
+  (last usage hour exported 01:00 UTC); re-read after 2026-12-19 12:00 UTC with `py labs/ch14/verify_live.py billing`.
+- **ch16** (`labs/ch16/verify_live.sh`, `verify_smart_tuning.sh`): no materialized view was considered for any base
+  table query, the view unpartitioned or not, on demand, and not even for the materialized-views-use page's own
+  example; JOBS gives no reason. SEARCH as an account with only Job User: "User does not have permission to query
+  table"; with Data Viewer on the table, 167 rows. Straight after BI Engine was set to 0, the CURRENT_TIMESTAMP() query
+  billed 10 MiB with BI Engine DISABLED, NO_RESERVATION (the recorded 0 did not recur).

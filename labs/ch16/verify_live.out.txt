@@ -1,0 +1,97 @@
+recorded 2026-12-18 04:54 UTC
+
+== 1. a scratch dataset and a week of dock readings (accelerated.py dataset)
+a week of dock readings, 7 to 13 December: 1,606,752 readings (797 docks, every 5 minutes) loaded, billed 0
+dock_status: 1,606,752 rows, 79.7 MiB logical
+
+== 2. smart tuning: dry run, three runs, JOBS; the view with and without PARTITION BY
+CREATE MATERIALIZED VIEW dock_hourly (as recorded: PARTITION BY DATE(hour)): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.2 cache_hit=False
+  dock_hourly: first refresh seen after 16 s
+view partitioned by DATE(hour): dry run of q_hourly.sql: would process 32.5 MiB; materializedViewStatistics "none"
+  run 1: processed 32.5 MiB, billed 33.0 MiB, slot_ms 125, 0.1 s, cache_hit False; no materialized view considered
+  run 2: processed 32.5 MiB, billed 33.0 MiB, slot_ms 181, 0.1 s, cache_hit False; no materialized view considered
+  run 3: processed 32.5 MiB, billed 33.0 MiB, slot_ms 121, 0.1 s, cache_hit False; no materialized view considered
+  JOBS run 1: billed 33.0 MiB; materialized_view_statistics null; performance_insights {"avg_previous_execution_ms":24,"avg_previous_slot_ms":117,"avg_previous_bytes_processed":35584819,"num_previous_successful_jobs":30,"num_previous_timeout_jobs":null,"stage_performance_standalone_insights":[],"stage_performance_change_insights":[]}
+  JOBS run 2: billed 33.0 MiB; materialized_view_statistics null; performance_insights {"avg_previous_execution_ms":24,"avg_previous_slot_ms":117,"avg_previous_bytes_processed":35537490,"num_previous_successful_jobs":31,"num_previous_timeout_jobs":null,"stage_performance_standalone_insights":[],"stage_performance_change_insights":[]}
+  JOBS run 3: billed 33.0 MiB; materialized_view_statistics null; performance_insights {"avg_previous_execution_ms":24,"avg_previous_slot_ms":119,"avg_previous_bytes_processed":35493120,"num_previous_successful_jobs":32,"num_previous_timeout_jobs":null,"stage_performance_standalone_insights":[],"stage_performance_change_insights":[]}
+DROP MATERIALIZED VIEW dock_hourly: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+CREATE MATERIALIZED VIEW dock_hourly without PARTITION BY (otherwise the same): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.2 cache_hit=False
+  dock_hourly: first refresh seen after 16 s
+view not partitioned: dry run of q_hourly.sql: would process 32.5 MiB; materializedViewStatistics "none"
+  run 1: processed 32.5 MiB, billed 33.0 MiB, slot_ms 124, 0.1 s, cache_hit False; no materialized view considered
+  run 2: processed 32.5 MiB, billed 33.0 MiB, slot_ms 86, 0.1 s, cache_hit False; no materialized view considered
+  run 3: processed 32.5 MiB, billed 33.0 MiB, slot_ms 96, 0.2 s, cache_hit False; no materialized view considered
+  JOBS run 1: billed 33.0 MiB; materialized_view_statistics null; performance_insights {"avg_previous_execution_ms":24,"avg_previous_slot_ms":119,"avg_previous_bytes_processed":35451438,"num_previous_successful_jobs":33,"num_previous_timeout_jobs":null,"stage_performance_standalone_insights":[],"stage_performance_change_insights":[]}
+  JOBS run 2: billed 33.0 MiB; materialized_view_statistics null; performance_insights {"avg_previous_execution_ms":24,"avg_previous_slot_ms":119,"avg_previous_bytes_processed":35412208,"num_previous_successful_jobs":34,"num_previous_timeout_jobs":null,"stage_performance_standalone_insights":[],"stage_performance_change_insights":[]}
+  JOBS run 3: billed 33.0 MiB; materialized_view_statistics null; performance_insights {"avg_previous_execution_ms":24,"avg_previous_slot_ms":118,"avg_previous_bytes_processed":35375221,"num_previous_successful_jobs":35,"num_previous_timeout_jobs":null,"stage_performance_standalone_insights":[],"stage_performance_change_insights":[]}
+DROP MATERIALIZED VIEW dock_hourly: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+CREATE MATERIALIZED VIEW dock_hourly again, as recorded, for the BI Engine step: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.3 cache_hit=False
+  dock_hourly: first refresh seen after 16 s
+
+== 3. the app logs and their search index (accelerated.py search)
+app_logs.sql: 2 million log lines made in SQL: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=31,034 elapsed_s=6.6 cache_hit=False
+  app_logs: 2,000,000 rows, 153.1 MiB logical
+CREATE SEARCH INDEX ... (ALL COLUMNS): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+  after 311 s: status TEMPORARILY DISABLED, coverage 0%, unindexed rows 2000000, index size 0.0 MiB
+  SEARCH, bare token           REFUSED BadRequest: Search query parser error: error at position 1: token recognition error at: '-'; reason: invalidQuery, location: query, message: Search query parser error: error at position 1: token recog
+  SEARCH(app_logs, `rider`)     167 rows  processed 153.1 MiB, billed 154.0 MiB, slot_ms 2,351, 0.5 s, cache_hit False; index UNUSED (BASE_TABLE_TOO_SMALL)
+  SEARCH on one column          167 rows  processed 19.1 MiB, billed 20.0 MiB, slot_ms 216, 0.2 s, cache_hit False; index UNUSED (BASE_TABLE_TOO_SMALL)
+  rider_id = rider              167 rows  processed 19.1 MiB, billed 20.0 MiB, slot_ms 172, 0.2 s, cache_hit False; index UNUSED (BASE_TABLE_TOO_SMALL)
+  LIKE on the message             1 rows  processed 83.5 MiB, billed 84.0 MiB, slot_ms 222, 0.2 s, cache_hit False; index UNUSED (BASE_TABLE_TOO_SMALL)
+
+== 4. SEARCH as an account that cannot read app_logs, then with Data Viewer on the table
+service account created
+granted roles/bigquery.jobUser on the project (and nothing else)
+Token Creator on the account granted to the user
+as the service account, Job User only: SEARCH(l, '`r-004242`')
+  REFUSED HTTP 403: Access Denied: Table your-project-id:nl_scratch_ch16.app_logs: User does not have permission to query table your-project-id:nl_scratch_ch16.app_logs, or perhaps it does not exist.
+granted roles/bigquery.dataViewer on the table app_logs only
+as the service account, with Data Viewer on the table:
+  answered: rows [{'f': [{'v': '167'}]}]
+
+== 5. BI Engine as recorded (accelerated.py bi_engine)
+BI Engine reservation in EU before: HTTP 200, size 0
+without BI Engine, three runs, cache off:
+  processed 42.9 MiB, billed 43.0 MiB, slot_ms 328, 0.6 s, cache_hit False; BI Engine n/a
+  processed 42.9 MiB, billed 43.0 MiB, slot_ms 173, 0.2 s, cache_hit False; BI Engine n/a
+  processed 42.9 MiB, billed 43.0 MiB, slot_ms 169, 0.1 s, cache_hit False; BI Engine n/a
+BI Engine 1 GiB, preferred table dock_status only: HTTP 200, size 1073741824 at 05:07:47 UTC
+with BI Engine, a run every 20 seconds for 2 minutes, cache off:
+  + 21 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 128, 0.2 s, cache_hit False; BI Engine n/a 
+  + 42 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 145, 0.2 s, cache_hit False; BI Engine n/a 
+  + 62 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 111, 0.2 s, cache_hit False; BI Engine n/a 
+  + 83 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 152, 0.2 s, cache_hit False; BI Engine n/a 
+  +104 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 116, 0.2 s, cache_hit False; BI Engine n/a 
+  +124 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 181, 0.2 s, cache_hit False; BI Engine n/a 
+preferred tables now dock_status and its materialized view dock_hourly: HTTP 200
+a run every 20 seconds for 3 minutes, cache off:
+  +145 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 171, 0.2 s, cache_hit False; BI Engine n/a 
+  +166 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 112, 0.2 s, cache_hit False; BI Engine n/a 
+  +187 s processed 42.9 MiB, billed 0.0 MiB, slot_ms 759, 0.5 s, cache_hit False; BI Engine FULL FULL_INPUT
+  +207 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 141, 0.2 s, cache_hit False; BI Engine n/a 
+  +228 s processed 42.9 MiB, billed 43.0 MiB, slot_ms 159, 0.1 s, cache_hit False; BI Engine n/a 
+  +249 s processed 42.9 MiB, billed 0.0 MiB, slot_ms 45, 0.2 s, cache_hit False; BI Engine FULL FULL_INPUT
+  +270 s processed 42.9 MiB, billed 0.0 MiB, slot_ms 95, 0.2 s, cache_hit False; BI Engine FULL FULL_INPUT
+  +291 s processed 42.9 MiB, billed 0.0 MiB, slot_ms 84, 0.2 s, cache_hit False; BI Engine FULL FULL_INPUT
+  +311 s processed 42.9 MiB, billed 0.0 MiB, slot_ms 81, 0.2 s, cache_hit False; BI Engine FULL FULL_INPUT
+BI Engine set to 0: HTTP 200; it was on about 5.2 minutes: about USD 0.0043
+
+== 6. the result cache straight after BI Engine is set to 0, with biEngineStatistics
+straight after BI Engine was set to 0 (BI Engine size now 0):
+  first run                  processed 2.0 MiB, billed 10.0 MiB, slot_ms 54, 0.3 s, cache_hit False; biEngineStatistics {"biEngineMode": "DISABLED", "biEngineReasons": [{"code": "NO_RESERVATION", "message": "No reservation found."}], "accelerationMode": "BI_ENGINE_DISABLED"}
+  same text again            processed 0.0 MiB, billed 0.0 MiB, slot_ms 0, 0.1 s, cache_hit True; biEngineStatistics none
+  with CURRENT_TIMESTAMP()   processed 2.0 MiB, billed 10.0 MiB, slot_ms 55, 0.2 s, cache_hit False; biEngineStatistics {"biEngineMode": "DISABLED", "biEngineReasons": [{"code": "NO_RESERVATION", "message": "No reservation found."}], "accelerationMode": "BI_ENGINE_DISABLED"}
+  same, cache off            processed 2.0 MiB, billed 10.0 MiB, slot_ms 71, 0.2 s, cache_hit False; biEngineStatistics {"biEngineMode": "DISABLED", "biEngineReasons": [{"code": "NO_RESERVATION", "message": "No reservation found."}], "accelerationMode": "BI_ENGINE_DISABLED"}
+five minutes later (BI Engine size now 0):
+  first run                  processed 2.0 MiB, billed 10.0 MiB, slot_ms 136, 0.2 s, cache_hit False; biEngineStatistics none
+  same text again            processed 0.0 MiB, billed 0.0 MiB, slot_ms 0, 0.1 s, cache_hit True; biEngineStatistics none
+  with CURRENT_TIMESTAMP()   processed 2.0 MiB, billed 10.0 MiB, slot_ms 62, 0.2 s, cache_hit False; biEngineStatistics none
+  same, cache off            processed 2.0 MiB, billed 10.0 MiB, slot_ms 62, 0.2 s, cache_hit False; biEngineStatistics {"biEngineMode": "DISABLED", "biEngineReasons": [{"code": "NO_RESERVATION", "message": "No reservation found."}], "accelerationMode": "BI_ENGINE_DISABLED"}
+
+== 7. clean up, then list what is left
+dataset nl_scratch_ch16 deleted
+datasets named nl_scratch_ch16*: []
+BI Engine reservation in EU: size 0, preferred tables []
+project grant removed
+service account deleted
+service accounts named nl-ch16-search*: none

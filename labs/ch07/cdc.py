@@ -247,7 +247,7 @@ def refusals():
 
 def history_table():
     """A plain table with change history on, changed with DML: APPENDS now, CHANGES at the end of the lab
-    (CHANGES wants an end time at least 10 minutes old)."""
+    (with a window that ends 10 minutes ago; a live check on 2026-12-18 found a NULL end works at once too)."""
     c = clients.bq()
     t = f"{P}.{DS}.{HIST_T}"
     run(c, f"""CREATE TABLE `{t}` CLUSTER BY membership_id

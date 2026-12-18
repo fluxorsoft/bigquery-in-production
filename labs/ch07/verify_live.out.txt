@@ -1,0 +1,25 @@
+recorded 2026-12-18 04:55 UTC
+
+== 1. a change-history table, written, then CHANGES with a NULL end at once and for eleven minutes
+CTAS with change history: bytes_processed=239,308 bytes_billed=10,485,760 (10.0 MiB) slot_ms=6,777 elapsed_s=0.8 cache_hit=False
+CHANGES(TABLE memberships_history, NULL, NULL) straight after the CTAS: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=98 elapsed_s=0.2 cache_hit=False
+  INSERT: 4,800
+MERGE of 2 December: 96 rows changed
+DELETE of the forgotten: 3 rows
+CHANGES(TABLE memberships_history, NULL, NULL) straight after the DELETE: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=243 elapsed_s=0.2 cache_hit=False
+  DELETE: 99, INSERT: 4,800, UPDATE: 96
+CHANGES(TABLE memberships_history, NULL, CURRENT_TIMESTAMP()) straight after: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=191 elapsed_s=0.2 cache_hit=False
+  DELETE: 99, INSERT: 4,800, UPDATE: 96
+CHANGES(TABLE memberships_history, NULL, NULL), 2 minutes after the last write: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=232 elapsed_s=0.2 cache_hit=False
+  DELETE: 99, INSERT: 4,800, UPDATE: 96
+CHANGES(TABLE memberships_history, NULL, NULL), 5 minutes after the last write: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=232 elapsed_s=0.4 cache_hit=False
+  DELETE: 99, INSERT: 4,800, UPDATE: 96
+CHANGES(TABLE memberships_history, NULL, NULL), 10 minutes after the last write: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=679 elapsed_s=0.5 cache_hit=False
+  DELETE: 99, INSERT: 4,800, UPDATE: 96
+CHANGES(TABLE memberships_history, NULL, NULL), 11 minutes after the last write: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=252 elapsed_s=0.3 cache_hit=False
+  DELETE: 99, INSERT: 4,800, UPDATE: 96
+CHANGES(TABLE memberships_history, NULL, now - 601 s), as the lab asks it: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=213 elapsed_s=0.3 cache_hit=False
+  DELETE: 99, INSERT: 4,800, UPDATE: 96
+
+== 2. clean up
+deleted nl_scratch_ch07; datasets named nl_scratch_ch07*: []

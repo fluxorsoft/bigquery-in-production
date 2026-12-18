@@ -141,14 +141,15 @@ def jobs():
     c = clients.bq()
     from northlight.clients import run
     _, rows = run(c, f"""SELECT job_type, COUNT(*) AS jobs, SUM(total_bytes_billed) AS billed,
-          SUM(total_slot_ms) AS slot_ms FROM `region-eu`.INFORMATION_SCHEMA.JOBS_BY_USER
+          SUM(total_slot_ms) AS slot_ms, COUNTIF(job_creation_reason.code IS NULL) AS jobless
+        FROM `region-eu`.INFORMATION_SCHEMA.JOBS_BY_USER
         WHERE creation_time >= TIMESTAMP_SECONDS({int(RUN)}) AND parent_job_id IS NULL
           AND EXISTS (SELECT 1 FROM UNNEST(labels) WHERE key = 'lab' AND value = 'ch15')
         GROUP BY job_type ORDER BY job_type""")
     for r in rows:
         print(f"  {r.job_type}: {r.jobs} jobs, billed {r.billed or 0:,} bytes ({size(r.billed or 0)}),"
               f" slot time {(r.slot_ms or 0) / 3600000:.2f} slot-hours")
-    print("  (queries run with JOB_CREATION_OPTIONAL and no job created do not appear in JOBS_BY_USER as jobs)")
+        print(f"  of which run without a job (JOB_CREATION_OPTIONAL, job_creation_reason.code IS NULL): {r.jobless}")
 
 
 if __name__ == "__main__":

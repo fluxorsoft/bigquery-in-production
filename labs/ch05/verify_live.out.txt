@@ -1,0 +1,12 @@
+recorded 2026-12-18 04:55 UTC
+
+== 1. bigquery-public-data.london_bicycles: dataset and table metadata
+datasets.get london_bicycles: HTTP 200; location EU; description ''; labels {'dg_data_source': 'public', 'dg_data_context': 'metadata', 'dg_data_confidentiality': 'public'}
+tables.get cycle_hire: HTTP 200; description None; rows 83,434,866
+  column rental_id: description ''
+  column duration: description 'Duration of the bike trip in seconds.'
+  column duration_ms: description 'Duration of the bike trip in milliseconds.'
+tables.get cycle_stations: HTTP 200; description None; rows 800
+  column id: description None
+  column installed: description None
+  column latitude: description None

@@ -1,0 +1,29 @@
+recorded 2026-12-18 04:59 UTC
+
+== 1. an interactive translation job, then translateQuery
+Teradata in: SEL TOP 3 bike_id, COUNT(*) FROM northlight.trips_history GROUP BY 1 ORDER BY 2 DESC;
+workflows.create in location eu: HTTP 200, state RUNNING
+workflow COMPLETED after 3 s; task SUCCEEDED
+BigQuery out (sql/top_bikes.sql):
+  SELECT
+      trips_history.bike_id,
+      count(*)
+    FROM
+      northlight.trips_history
+    GROUP BY 1
+  ORDER BY
+    2 DESC
+  LIMIT 3;
+  report: ERROR RelationNotFound: No such relation 'northlight.trips_history'. The following schemas in database '__DEFAULT_DATABASE__' were searched (in order): [northlight]. The following schemas are available for database '__DEFAUL
+  report: ERROR MissingMetadataError: Generate a metadata package following the instruction on https://cloud.google.com/bigquery/docs/generate-metadata.
+  report: INFO FileRead: INSPECT: Reading top_bikes.sql size=85
+  report: INFO FileRead: TRANSPILE: Reading top_bikes.sql size=85
+  report: INFO EmitterSuccess: Script successfully emitted.
+  report: INFO TranspilerFileQuality: BestEffort TranspilerCodeQuality count : 1, percentage : 100.0
+  report: INFO TranspilerFileQuality: Total=1
+  report: INFO TranspilerOutputQuality: BestEffort TranspilerCodeQuality count : 1, percentage : 100.0
+workflow deleted: HTTP 200
+translateQuery (v2alpha) in eu: REFUSED FailedPrecondition: Precondition check failed.
+  details: none
+translateQuery over REST: HTTP 400 {"error": {"code": 400, "message": "Precondition check failed.", "status": "FAILED_PRECONDITION"}}
+translateQuery over REST in us: HTTP 400 {"error": {"code": 400, "message": "Precondition check failed.", "status": "FAILED_PRECONDITION"}}

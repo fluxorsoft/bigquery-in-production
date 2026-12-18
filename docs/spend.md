@@ -9,7 +9,8 @@ Prices used: on-demand queries USD 6.25 per TiB after the free 1 TiB a month; ph
 GiB-month active, 0.022 long-term, after the free 10 GiB a month; load, copy and extract jobs (EU to europe-west4)
 free; Storage Write API free up to 2 TiB a month; legacy streaming inserts USD 0.00005 per MiB (each row counted as
 at least 1 KB); Cloud Storage Standard in europe-west4 USD 0.020 per GiB-month (Cloud Storage's Always Free tier
-does not apply in Europe); Pub/Sub USD 40 per TiB after the free 10 GiB a month; budgets free.
+does not apply in Europe); Pub/Sub BigQuery subscriptions USD 50 per TiB delivered, the first 10 GiB not free
+(Pub/Sub pricing page, read 2026-12-18; publishing itself free); budgets free.
 
 APIs: none enabled for these labs. Already enabled in the project and used: bigquery, bigquerystorage,
 bigquerydatatransfer, bigquerymigration, billingbudgets, cloudbilling, pubsub, storage, serviceusage (read only).
@@ -29,7 +30,7 @@ bigquerydatatransfer, bigquerymigration, billingbudgets, cloudbilling, pubsub, s
 | ch05 scratch dataset `nl_scratch_ch05` (formats, bad rows) | under 1 MiB | 2026-12-17 23:05 | 2026-12-17 23:12 | 0 |
 | ch06 tables `northlight_landing.dock_status`, `vehicle_positions` (90-day partitions) | 9,564 and 600 rows, under 1 MiB | 2026-12-17 23:16 | stays (rows expire after 90 days) | 0 |
 | ch06 Storage Write API (default, committed, pending streams; four runs) | about 45,000 rows, under 5 MiB | 2026-12-17 23:16 | | 0 (free 2 TiB) |
-| ch06 Pub/Sub topic `nl-scratch-ch06-positions` and BigQuery subscription (three runs) | 600 messages a run, about 0.6 MB billed size | 2026-12-17 23:18 | 2026-12-17 23:28 (deleted in each run) | 0 (free 10 GiB) |
+| ch06 Pub/Sub topic `nl-scratch-ch06-positions` and BigQuery subscription (three runs) | 600 messages a run, about 0.6 MB billed size | 2026-12-17 23:18 | 2026-12-17 23:28 (deleted in each run) | about 0.00003 a run (USD 50 per TiB delivered; corrected 2026-12-18) |
 | ch06 table grant to the Pub/Sub service agent on `vehicle_positions` | | 2026-12-17 23:18 | removed in each run | 0 |
 | ch06 legacy streaming inserts (four runs) | 800 rows, 800 KB billed size | 2026-12-17 23:16 | | 0.00004 |
 | ch06 scratch dataset `nl_scratch_ch06` | under 1 MiB | 2026-12-17 23:16 | 2026-12-17 23:28 | 0 |
@@ -298,3 +299,23 @@ the USD 2 cap.**
 
 **What stays:** the empty dataset `nl_scratch_ch29_dropped` (cannot be deleted until 2026-12-25 02:32 UTC; delete it
 then); the project option `region-eu.enable_info_schema_storage` = TRUE (free); the local `.venv-dbt` (not in git).
+
+# Spend ledger: live checks after proofreading, chapters 1 to 16 (2026-12-18)
+
+Run on 2026-12-18 from 04:45 UTC, alongside the live checks of chapters 17 to 33. Cap for this run: **USD 1**. Scripts
+`labs/chNN/verify_*.sh`, each with its `.out.txt`.
+
+| Lab | Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|---|
+| ch03 | Cloud Shell session (the `bq` dry run) | one dry run | 04:58 | session ends by itself | 0 |
+| ch06 | Dataset `nl_scratch_ch06`, table `dock_status_where`; a folder and venv in Cloud Shell | 38,256 rows | 05:02 | 05:06 | 0 (Write API free 2 TiB) |
+| ch07 | Dataset `nl_scratch_ch07` (change-history table) | 4,800 rows | 04:55 | 05:07 | 0 |
+| ch08 | One Migration API workflow (interactive translation) | one statement | 04:59 | at once | 0 (no charge) |
+| ch10 | Dataset `nl_scratch_ch10`, managed Iceberg table, connection `eu.nl_scratch_ch10_gc` and its grant on the raw bucket, files under `iceberg/nl_scratch_ch10/` | 405 data files, 3.15 GiB (196 orphans, 1.52 GiB) | 05:05 | **kept until on or after 2026-12-26 05:10** (`bash labs/ch10/verify_gc.sh finish`) | about 0.017 (3.15 GiB x USD 0.020 per GiB-month x 8 days) |
+| ch10 | Bucket `<project>-nl-ch10-lake`, catalogs `nl_ch10_lake` (primary EU) and `nl_ch10_lake_noprimary`, network, subnet, firewall, service account `nl-ch10-spark` and grants, API `biglake` | 31 objects | 05:10 | 05:16 to 05:17 | 0 |
+| ch10 | One serverless Spark batch | 0.201 DCU-hours, 20.3 GB-hours shuffle | 05:12:55 | done 05:15 | 0.0145 |
+| ch14 | Dataset `nl_scratch_ch14`; project option `region-eu.reusable_column_aliases_mode` (on, then NULL); Python UDF built once, called twice | | 04:47 | 04:51 (option NULL at 04:49) | under 0.001 (UDF: 1,000 slot-ms of `MANAGED_ROUTINE_EXECUTION` a call) |
+| ch16 | Dataset `nl_scratch_ch16` (twice); service account `nl-ch16-search` with Job User and a table grant | | 04:54, 05:20 | 05:15, 05:22 | 0 |
+| ch16 | BI Engine in `EU`, 1 GiB, preferred tables only | 5.2 minutes | 05:07:47 | about 05:13 (set to 0) | 0.0043 |
+| All | Queries labelled ch06 to ch16 (and a few unlabelled helper queries) | about 9.8 GiB billed (inside the free 1 TiB) | | | 0 (0.06 if the free tier were used up) |
+| All | **Total for this run** | | | | **about USD 0.04** (0.017 of it still accruing until the ch10 check ends) |

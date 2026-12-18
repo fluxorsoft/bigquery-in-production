@@ -1,0 +1,89 @@
+
+== 1. a scratch dataset and a week of dock readings every 5 minutes
+a week of dock readings, 7 to 13 December: 1,606,752 readings (797 docks, every 5 minutes) loaded, billed 0
+dock_status: 1,606,752 rows, 79.7 MiB logical
+
+== 2. an incremental materialized view: hourly dock availability
+CREATE MATERIALIZED VIEW dock_hourly (incremental): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.2 cache_hit=False
+  first refresh seen after 16 s: last_refresh_time set, watermark 2026-12-18 03:30:15.338000+00:00
+  dock_hourly: 133,896 rows, 6.1 MiB (from 1,606,752 readings)
+q_hourly.sql asks the BASE table; three runs, cache off:
+  run 1: processed 32.5 MiB, billed 33.0 MiB, slot_ms 125, 0.2 s, cache_hit False; no materialized view considered
+  run 2: processed 32.5 MiB, billed 33.0 MiB, slot_ms 117, 0.1 s, cache_hit False; no materialized view considered
+  run 3: processed 32.5 MiB, billed 33.0 MiB, slot_ms 125, 0.1 s, cache_hit False; no materialized view considered
+  answer: [(15, 10.73, 63), (9, 11.3, 57), (8, 11.1, 56)]
+the same question with FOR SYSTEM_TIME AS OF on the base table:
+  processed 32.5 MiB, billed 33.0 MiB, slot_ms 109, 0.2 s, cache_hit False; no materialized view considered
+  same answer: True
+the same question asked of the view itself:
+  processed 5.1 MiB, billed 10.0 MiB, slot_ms 262, 0.2 s, cache_hit False; dock_hourly: chosen=True
+  same answer: True
+
+== 3. new readings arrive; a manual refresh
+one more day, 14 December: 229,536 readings (797 docks, every 5 minutes) loaded, billed 0
+q_hourly.sql straight after the new rows: processed 37.8 MiB, billed 38.0 MiB, slot_ms 138, 0.2 s, cache_hit False; no materialized view considered
+CALL BQ.REFRESH_MATERIALIZED_VIEW: bytes_processed=5,508,864 bytes_billed=20,971,520 (20.0 MiB) slot_ms=14,405 elapsed_s=2.9 cache_hit=None
+q_hourly.sql after the refresh: processed 37.8 MiB, billed 38.0 MiB, slot_ms 135, 0.1 s, cache_hit False; no materialized view considered
+  same answer before and after the refresh: True
+  refresh watermark now 2026-12-18 03:30:46.010000+00:00
+
+== 4. max_staleness, and a definition that cannot be incremental
+ALTER MATERIALIZED VIEW ... max_staleness = 4 hours: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+one more hour, 15 December 00:00 to 01:00: 9,564 readings (797 docks, every 5 minutes) loaded, billed 0
+readings counted by the view: 1,836,288 before the new hour, 1,836,288 after it (inside max_staleness): processed 2.3 MiB, billed 10.0 MiB, slot_ms 52, 0.2 s, cache_hit False
+  the base table holds 1,845,852: the view answered from its last refresh, without reading the new rows
+a view with a window function, as incremental: REFUSED BadRequest: Incremental materialized views do not support analytic functions or WITH OFFSET.; reason: invalidQuery, location: query, message: Incremental materialized views do not support analytic functions or WITH OFFSET.
+the same with allow_non_incremental_definition and max_staleness: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.2 cache_hit=False
+
+== 5. a search index over the app's logs
+app_logs.sql: 2 million log lines made in SQL: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=20,182 elapsed_s=5.0 cache_hit=False
+  app_logs: 2,000,000 rows, 153.1 MiB logical
+CREATE SEARCH INDEX ... (ALL COLUMNS): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+  after 310 s: status TEMPORARILY DISABLED, coverage 0%, unindexed rows 2000000, index size 0.0 MiB
+  SEARCH, bare token           REFUSED BadRequest: Search query parser error: error at position 1: token recognition error at: '-'; reason: invalidQuery, location: query, message: Search query parser error: error at position 1: token recog
+  SEARCH(app_logs, `rider`)     167 rows  processed 153.1 MiB, billed 154.0 MiB, slot_ms 1,977, 0.4 s, cache_hit False; index UNUSED (BASE_TABLE_TOO_SMALL)
+  SEARCH on one column          167 rows  processed 19.1 MiB, billed 20.0 MiB, slot_ms 190, 0.1 s, cache_hit False; index UNUSED (BASE_TABLE_TOO_SMALL)
+  rider_id = rider              167 rows  processed 19.1 MiB, billed 20.0 MiB, slot_ms 220, 0.2 s, cache_hit False; index UNUSED (BASE_TABLE_TOO_SMALL)
+  LIKE on the message             1 rows  processed 83.5 MiB, billed 84.0 MiB, slot_ms 306, 0.1 s, cache_hit False; index UNUSED (BASE_TABLE_TOO_SMALL)
+
+== 6. BI Engine: 1 GiB in EU for about 5 minutes, preferred tables only
+BI Engine reservation in EU before: HTTP 200, size 0
+without BI Engine, three runs, cache off:
+  processed 49.3 MiB, billed 50.0 MiB, slot_ms 200, 0.2 s, cache_hit False; BI Engine n/a
+  processed 49.3 MiB, billed 50.0 MiB, slot_ms 200, 0.2 s, cache_hit False; BI Engine n/a
+  processed 49.3 MiB, billed 50.0 MiB, slot_ms 225, 0.1 s, cache_hit False; BI Engine DISABLED
+BI Engine 1 GiB, preferred table dock_status only: HTTP 200, size 1073741824 at 03:36:31 UTC
+with BI Engine, a run every 20 seconds for 2 minutes, cache off:
+  + 21 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 238, 0.2 s, cache_hit False; BI Engine n/a 
+  + 42 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 213, 0.3 s, cache_hit False; BI Engine DISABLED BI_ENGINE_DISABLED (TABLE_EXCLUDED: Tables were not part of preferred_tables list: your-project-id.nl_scratch_ch16.dock_hourly)
+  + 62 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 254, 0.1 s, cache_hit False; BI Engine n/a 
+  + 83 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 283, 0.2 s, cache_hit False; BI Engine DISABLED BI_ENGINE_DISABLED (TABLE_EXCLUDED: Tables were not part of preferred_tables list: your-project-id.nl_scratch_ch16.dock_hourly)
+  +104 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 212, 0.1 s, cache_hit False; BI Engine n/a 
+  +124 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 234, 0.1 s, cache_hit False; BI Engine n/a 
+preferred tables now dock_status and its materialized view dock_hourly: HTTP 200
+a run every 20 seconds for 3 minutes, cache off:
+  +145 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 170, 0.2 s, cache_hit False; BI Engine n/a 
+  +166 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 221, 0.2 s, cache_hit False; BI Engine n/a 
+  +187 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 172, 0.2 s, cache_hit False; BI Engine n/a 
+  +207 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 293, 0.1 s, cache_hit False; BI Engine n/a 
+  +228 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 203, 0.2 s, cache_hit False; BI Engine n/a 
+  +249 s processed 49.3 MiB, billed 0.0 MiB, slot_ms 858, 0.5 s, cache_hit False; BI Engine FULL FULL_INPUT
+  +269 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 170, 0.1 s, cache_hit False; BI Engine n/a 
+  +290 s processed 49.3 MiB, billed 0.0 MiB, slot_ms 161, 0.2 s, cache_hit False; BI Engine FULL FULL_INPUT
+  +311 s processed 49.3 MiB, billed 50.0 MiB, slot_ms 166, 0.2 s, cache_hit False; BI Engine n/a 
+BI Engine set to 0: HTTP 200; it was on about 5.2 minutes: about USD 0.0043
+
+== 7. the result cache
+  first run                  processed 2.5 MiB, billed 10.0 MiB, slot_ms 48, 0.2 s, cache_hit False
+  same text again            processed 0.0 MiB, billed 0.0 MiB, slot_ms 0, 0.2 s, cache_hit True
+  with CURRENT_TIMESTAMP()   processed 2.5 MiB, billed 0.0 MiB, slot_ms 141, 0.3 s, cache_hit False
+  after a write to the table processed 2.5 MiB, billed 10.0 MiB, slot_ms 76, 0.2 s, cache_hit False
+
+== 8. what this lab ran and billed
+  LOAD: 3 jobs, billed 0 bytes (0.0 MiB), slot time 0.00 slot-hours
+  QUERY: 67 jobs, billed 1,610,612,736 bytes (1.50 GiB), slot time 0.01 slot-hours
+
+== 9. clean up, then list what is left
+dataset nl_scratch_ch16 deleted
+datasets named nl_scratch_ch16*: []
+BI Engine reservation in EU: size 0, preferred tables []

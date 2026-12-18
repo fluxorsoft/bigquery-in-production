@@ -771,6 +771,58 @@ Measured:
 
 Exact errors: none.
 
+## Chapter 16: pre-computed and accelerated
+
+What ran (`labs/ch16/run.sh`, recorded 2026-12-18, ended 03:42 UTC, after trial runs): a week of synthetic dock
+readings every 5 minutes (797 docks, 1,606,752 rows, 79.7 MiB) in `nl_scratch_ch16.dock_status`, partitioned by day
+and clustered by dock; an incremental materialized view of hourly availability (`dock_hourly_mv.sql`) asked through
+the base table (`q_hourly.sql`) and directly (`q_hourly_mv.sql`); new rows, a manual refresh, `max_staleness`, a
+definition that cannot be incremental; a search index over 2 million app log lines (`app_logs.sql`); BI Engine, 1 GiB
+in `EU` for about 5 minutes with preferred tables; the result cache.
+
+Measured:
+- **The view:** `CREATE MATERIALIZED VIEW` returned in 0.2 s and the first automatic refresh was seen after 16 s:
+  133,896 rows, 6.1 MiB, from 1,606,752 readings.
+- **Smart tuning did not happen here.** `q_hourly.sql` on the base table processed 32.5 MiB (billed 33 MiB) in each of
+  three runs, and the job statistics carried no `materializedViewStatistics` at all ("no materialized view
+  considered"). The same with `FOR SYSTEM_TIME AS OF CURRENT_TIMESTAMP()`, and, in a trial run, a query with exactly
+  the view's grouping (36.8 MiB): no rewrite either. The same question asked of the view itself processed 5.1 MiB
+  (billed the 10 MiB minimum), reported `dock_hourly: chosen=True` and gave the same answer (hour 15, 10.73 bikes on
+  average, 63 empty readings at the five central docks). The book should show the direct query as the dependable
+  saving and smart tuning as something to check in the job statistics, not assume.
+- **New rows and refresh:** after one more day (229,536 readings) the base-table query read 37.8 MiB and gave the same
+  answer as before. `CALL BQ.REFRESH_MATERIALIZED_VIEW` processed 5,508,864 bytes, **billed 20 MiB**, 14,405 slot-ms,
+  2.9 s.
+- **`max_staleness = INTERVAL 4 HOUR`:** after one more hour of readings (9,564), counting through the view gave
+  1,836,288 before and after, while the base table held 1,845,852: the view answered from its last refresh (2.3 MiB
+  processed).
+- **A window function in an incremental view is refused:**
+  `Incremental materialized views do not support analytic functions or WITH OFFSET.`
+  The same definition was accepted with `allow_non_incremental_definition = TRUE` and `max_staleness`.
+- **Search index:** `app_logs` (2,000,000 rows, 153.1 MiB, made in SQL; `GENERATE_ARRAY(1, 2000000)` alone was refused
+  for producing too many elements, so two arrays are crossed). `CREATE SEARCH INDEX ... (ALL COLUMNS)` returned in
+  0.1 s; **after 310 s the index was `TEMPORARILY DISABLED`, coverage 0%, all 2,000,000 rows unindexed, size 0**, and
+  every query reported `indexUsageMode UNUSED` with reason **`BASE_TABLE_TOO_SMALL`**. A rider id with a hyphen as a
+  bare search token is refused: `Search query parser error: error at position 1: token recognition error at: '-'`;
+  in backticks it works. `SEARCH` over the whole row read 153.1 MiB, `SEARCH(rider_id, ...)` and `rider_id = ...`
+  read 19.1 MiB, `LIKE` on the message 83.5 MiB; all found 167 rows (the `LIKE` one row). The index is for tables far
+  larger than this one; at Northlight's size a column filter does the same job.
+- **BI Engine** (`biReservation` PATCH in `EU`, 1 GiB, preferred tables only, so no other query in the project is
+  affected): with only `dock_status` preferred, no run was accelerated in 2 minutes; some jobs reported
+  `BI_ENGINE_DISABLED`, **`TABLE_EXCLUDED: Tables were not part of preferred_tables list:
+  <project>.nl_scratch_ch16.dock_hourly`**, so BI Engine looked at the materialized view even though the job showed no
+  view statistics. With `dock_hourly` added to the preferred tables, runs were accelerated about 60 to 100 s later:
+  **`biEngineMode FULL`, `accelerationMode FULL_INPUT`, billed 0** (processed still shown as 49.3 MiB). Acceleration
+  was not steady: in the recorded run 2 of the last 4 runs were accelerated, in a trial run 5 of the last 6; the
+  others had no BI Engine statistics and billed 50 MiB. Set back to 0 after 5.2 minutes (about USD 0.0043 at USD
+  0.0499 per GiB-hour).
+- **Result cache:** the same text again was a cache hit (billed 0, 0 slot-ms); adding `CURRENT_TIMESTAMP()` was not
+  cached; after an `INSERT` into the table the same text was not cached (billed 10 MiB). The `CURRENT_TIMESTAMP()` run
+  billed 0 in the recorded run, seconds after BI Engine was set to 0, and 10 MiB in a run where BI Engine had never
+  been on.
+- This run: 3 load jobs (free) and 67 query jobs, **1.50 GiB billed**, 0.01 slot-hours. All ch16 runs together: 4.94
+  GiB billed (free tier) and BI Engine for about 14 minutes in all (0.8, 3.1, 5.2 and 5.2), about USD 0.012.
+
 ## Chapter 17: editions, slots and reservations
 
 What ran (`labs/ch17/run.sh`, recorded 2026-12-18 01:41 to 01:51 UTC after three trial runs): three heavy queries

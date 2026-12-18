@@ -189,6 +189,10 @@ names it, proven by the listing at the end of each recorded `run.out.txt`.
 | ch14 | Dataset `nl_scratch_ch14` (dock zones, daily counts, routines; two runs) | under 1 MiB | 02:38 (first) | 02:47 (each run) | 0 |
 | ch14 | Queries, JavaScript and Python UDF calls on three rows (two runs) | 1.2 GiB billed in all | 02:38 | | 0 (free 1 TiB; Python UDF compute not separately read) |
 | ch15 | Queries only (trial runs and the recorded run) | 7.59 GiB billed in all | 02:44 | | 0 (free 1 TiB) |
+| ch16 | Dataset `nl_scratch_ch16` (dock readings, materialized views, app logs and search index; trial runs and the recorded run) | up to about 250 MiB logical for 15 minutes a run | 02:53 (first) | 03:42 (each run) | under 0.0001 |
+| ch16 | BI Engine reservation in `EU`, 1 GiB, preferred tables only (four runs) | 0.8, 3.1, 5.2 and 5.2 minutes | 03:13 (first) | about 03:41:45 (last set to 0) | 0.012 (USD 0.0499 per GiB-hour) |
+| ch16 | Loads and queries (all runs) | 4.94 GiB billed in all | 02:53 | | 0 (free 1 TiB) |
+| All | Total for this section | about 72 GiB billed (all inside the free 1 TiB), Cloud SQL, BI Engine | | | about 0.016 |
 
 # Spend ledger: chapters 18 to 21, 25, 26, 28 to 30 and 33 (2026-12-18)
 

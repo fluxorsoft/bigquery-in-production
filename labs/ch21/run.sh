@@ -19,7 +19,7 @@ API_OFF=""
 if [ "${BQP_ENABLE_WORKFLOWS:-1}" = 1 ] && ! gcloud services list --enabled --project "$BQP_PROJECT" \
      --format='value(config.name)' | grep -qx workflows.googleapis.com; then
   gcloud services enable workflows.googleapis.com --project "$BQP_PROJECT" && echo "Workflows API turned on"
-  API_OFF="gcloud services disable workflows.googleapis.com --project $BQP_PROJECT --quiet && echo 'Workflows API turned off again'"
+  API_OFF="gcloud services disable workflows.googleapis.com --project $BQP_PROJECT --quiet --force && echo 'Workflows API turned off again'"
 fi
 at_exit "say '8. clean up: everything the lab made (and the listing that proves it)'; $L cleanup; ${API_OFF:-true}; date -u '+ended %H:%M:%S UTC'"
 date -u '+started %Y-%m-%d %H:%M:%S UTC'

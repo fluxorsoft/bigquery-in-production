@@ -1601,7 +1601,10 @@ Measured (recorded run):
   on the runner account. (2) In one run (03:29), `jobs.run` answered HTTP 200 and **no execution started within 10
   minutes**; the next run worked in 33 s. The lab now polls 5 minutes, prints what the scheduler job reports, forces it
   once more and then starts the execution directly. (3) A shared project IAM policy can clash under concurrent edits
-  (`... ETag ... did not match the current policy's ETag`): the lab retries the binding.
+  (`... ETag ... did not match the current policy's ETag`): the lab retries the binding. (4) The first run turned the Workflows API on and its exit
+  could not turn it off again: `gcloud services disable workflows.googleapis.com` is refused with reason
+  `COMMON_SU_SERVICE_HAS_DEPENDENT_SERVICES` (`workflowexecutions.googleapis.com` depends on it), so the later runs
+  found it on. It was turned off by hand with `--force` at about 03:58, and `run.sh` now passes `--force`.
 
 ## Open questions
 

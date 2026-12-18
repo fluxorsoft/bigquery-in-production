@@ -288,3 +288,13 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Scheduled query `nl-ch21 daily trips` (eu), one manual run a run | | 02:43 (first) | 03:52 (each run) | 0 |
 | Workflow `nl-ch21-nightly` (europe-west4) and Cloud Scheduler job `nl-ch21-nightly-0500`, one forced run a run | a few dozen workflow steps a run | 02:43 (first) | 03:52 (each run) | 0 (free tiers) |
 | Queries by the runner and the lab (recorded run) | 530 MiB billed by the runner, plus a few small lab queries | 03:46 | | 0 |
+
+**Total for chapters 18 to 21, 25, 26, 28 to 30 and 33 (trials and recorded runs):** measured from
+`INFORMATION_SCHEMA.JOBS_BY_PROJECT` at 03:55 UTC (jobs labelled with these labs or run by their `nl-chNN` accounts
+since 01:30): `EU` 1,007 jobs, 8.70 GiB billed, 1.35 slot-hours; europe-west4 42 jobs, 0.48 GiB. **9.18 GiB = USD
+0.056 at list price, USD 0 inside the free 1 TiB.** Storage of the scratch datasets for minutes, the chapter 29 replica
+and the europe-west4 copies: under USD 0.01 together. No reservation, no paid API. **Estimate: under USD 0.01 against
+the USD 2 cap.**
+
+**What stays:** the empty dataset `nl_scratch_ch29_dropped` (cannot be deleted until 2026-12-25 02:32 UTC; delete it
+then); the project option `region-eu.enable_info_schema_storage` = TRUE (free); the local `.venv-dbt` (not in git).

@@ -88,3 +88,56 @@ names it and deleted by the same run (trial runs included), proven by the listin
 
 Nothing else is left: no scratch dataset, topic, subscription, transfer config, migration workflow, service account
 or IAM grant (checked with `bash scripts/teardown_all.sh`, which lists without deleting).
+
+# Spend ledger: paid labs for chapters 23, 24, 27 and 31 (2026-12-17 and 18)
+
+Run on the night of 2026-12-17 to 18 (UTC), alongside the chapter 7, 10, 17 and 22 labs (their own section). Cap
+for these four labs together: **USD 6**. Estimates from list prices read from the Cloud Billing Catalog on
+2026-12-17: Managed Service for Apache Spark (serverless batches) in europe-west4 USD 0.066 per DCU-hour (premium
+tier USD 0.098, not used), shuffle storage USD 0.044 per GiB-month; Spark stored procedures at the BigQuery
+Enterprise pay-as-you-go rate (USD 0.066 a slot-hour in `EU`) whatever the pricing model; Storage Read API in `EU`
+USD 1.10 per TiB; Enterprise edition autoscaled slots in `EU` USD 0.066 a slot-hour; Knowledge Catalog (Dataplex)
+premium processing in europe-west4 USD 0.098 per DCU-hour; Gemini 3.5 Flash Lite (regional endpoint) USD 0.33 per
+million input tokens (text and image) and USD 2.75 per million output tokens; text embeddings USD 0.025 per million
+characters; on-demand queries inside the free 1 TiB a month. The billing export had no rows for the night when this
+was written (it lags by hours): confirm there.
+
+API enabled for these labs: `dataproc.googleapis.com` (2026-12-17 23:40 UTC, for chapter 23). Left enabled while the
+chapter 10 lab also uses serverless Spark; disable it when both are finished. Already enabled and used: bigquery,
+bigqueryconnection, bigqueryreservation, bigquerystorage, dataplex, datalineage, aiplatform, pubsub, compute, iam,
+storage.
+
+| Lab | Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|---|
+| ch23 | Network `nl-ch23-net`, subnet `nl-ch23-ew4` (europe-west4, Private Google Access), firewall `nl-ch23-internal` | | 17th 23:53 (four times) | 18th 00:38 (each run; the first run's network, left because its subnet was still in use, removed by hand about 00:00) | 0 |
+| ch23 | Bucket `<project>-nl-ch23` (europe-west4): job file and staging | under 1 MiB | 17th 23:53 | 18th 00:38 (each run) | 0 |
+| ch23 | Service account `nl-ch23-spark` and its 6 grants | | 17th 23:54 | 18th 00:38 (each run) | 0 |
+| ch23 | Serverless Spark batches (2 failed, 1 debug, 1 recorded), default size (4-core driver, 2 executors of 4 cores) | about 585 s from create to end in all, about 12 DCU: at most 2 DCU-hours | 17th 23:55 | 18th 00:31 | 0.13 |
+| ch23 | Storage Read API from the batches | about 5 GB a successful run, two runs | 18th 00:14 | | 0.01 |
+| ch23 | Spark connection `nl-ch23-spark` (EU) and its grants; Spark procedure calls (debug and recorded) | 1,304,451 slot-ms = 0.36 slot-hours | 18th 00:19 | 18th 00:38 | 0.03 |
+| ch23 | Scratch dataset `nl_scratch_ch23`; queries | 1.24 GiB billed (free tier) | 17th 23:53 | 18th 00:38 | 0 |
+| ch24 | Reservation `nl-ch24-cq` (EU, Enterprise, baseline 0, autoscale 50) and CONTINUOUS assignment, five runs | recorded run: 50 autoscaled slots 00:29 to 00:43, about 12.5 slot-hours; the four failed runs never scaled (0 slots in the timeline) | 18th 00:10 (first), 00:28:15 (recorded) | 18th 00:43:55 (recorded; each run deleted its own) | 0.83 |
+| ch24 | Continuous query (as `nl-ch24-cq`) | 13.7 minutes, 0.76 slot-hours of its own | 18th 00:29:52 | cancelled 00:43:37 | (in the slots above) |
+| ch24 | Topic `nl-ch24-empty-dock-alerts`, subscription; service account `nl-ch24-cq` and its 3 grants; dataset `nl_scratch_ch24` | 4,249 messages, under 5 MB | 18th 00:10 (first) | 18th 00:44 (each run) | 0 (Pub/Sub free 10 GiB) |
+| ch24 | Storage Write API | about 130,000 rows, about 10 MB | 18th 00:14 | | 0 (free 2 TiB) |
+| ch27 | Three scans (2 data quality, 1 profile) in europe-west4; 6 scan jobs ran (2 full runs) | DCUs not reported by the API: estimate at most 0.2 DCU-hours a job | 17th 23:43 | 18th 00:04 (each run; one scan left by a failed run was removed by the next) | 0.12 (worst case) |
+| ch27 | Table grants to the Knowledge Catalog service agent (3 tables); scratch dataset `nl_scratch_ch27` | | 17th 23:42 | 18th 00:04 | 0 |
+| ch27 | Queries (CTAS chain, failing rows) | 256 MiB a run (free tier) | 17th 23:46 | | 0 |
+| ch31 | Connection `nl-ch31-ai` (EU), grants (Vertex AI User on the project, Object Viewer on the raw bucket), dataset `nl_scratch_ch31` with two remote models | | 17th 23:58 | 18th 00:02 | 0 |
+| ch31 | AI.GENERATE, 300 calls (measured) | 44,559 input, 9,382 output tokens | 17th 23:59 | | 0.041 |
+| ch31 | AI.GENERATE on 6 photos (measured) | 7,338 input, 203 output tokens | 18th 00:02 | | 0.003 |
+| ch31 | ML.GENERATE_TEXT (5), AI.CLASSIFY (300), AI.IF (300), AI.SCORE (134), AI.AGG (2 groups, 160 rows): no token counts returned | about 70,000 input and 5,000 output tokens, estimated from 16,621 characters and the prompts | 18th 00:00 | | 0.04 |
+| ch31 | Embeddings (300 rows, 4 questions) | about 17,000 characters | 18th 00:01 | | under 0.001 |
+| ch31 | Queries | about 270 MiB (free tier) | | | 0 |
+| ch31 | Six synthetic photos in the raw bucket `northlight/photos/dt=2026-12-14/` | 49 KiB | 18th 00:00 | **stays** (raw zone, chapters 9 and 31) | under 0.0001 a month |
+
+**Total for the four labs (estimate): about USD 1.2** (ch23 0.17, ch24 0.83, ch27 at most 0.12, ch31 0.08), against
+the cap of USD 6. The biggest item is the continuous query's 50 autoscaled slots: the query itself averaged 3.3.
+
+**Proof that nothing paid is left** (each `run.out.txt` ends with the listing; checked again at 00:46 UTC):
+reservations in `EU` none, CONTINUOUS assignments none, running `nl-ch24` jobs none; Spark batches labelled `ch23`
+none, connections named `nl-ch23` / `nl-ch31` none; data scans named `nl-ch27` none; topics and subscriptions named
+`nl-ch24` none; datasets `nl_scratch_ch23`, `_ch24`, `_ch27`, `_ch31` none; service accounts `nl-ch23-spark`,
+`nl-ch24-cq` none and no project IAM member containing `nl-ch23` or `nl-ch24` (the one `nl-ch2` member left is the chapter 22 lab's own account, running at the time); networks and firewall rules named `nl-ch23` none;
+buckets `*-nl-ch23` and `dataproc-*` none; the table grants to the Knowledge Catalog agent and the bucket and project
+grants to the connections' accounts removed. What stays: the six photos (49 KiB) and the `dataproc` API (see above).

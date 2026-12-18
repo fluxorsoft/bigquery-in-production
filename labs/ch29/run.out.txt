@@ -1,0 +1,64 @@
+started 2026-12-18 02:28:00 UTC
+
+== 1. a copy of the real history to practise on, its fingerprint and a nightly snapshot
+copy job: northlight.trips_history to nl_scratch_ch29.trips_history (same location): 55.4 s, no bytes billed (copies are free)
+fingerprint of the copy: bytes_processed=30,448,824 bytes_billed=31,457,280 (30.0 MiB) slot_ms=660,698 elapsed_s=2.5 cache_hit=False
+  83,434,866 rows, June 2022 checksum -3901006638334464058
+the nightly snapshot: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=44.9 cache_hit=False
+  snapshot made in 46.2 s of wall time
+
+== 2. the drill: the trips table is dropped; two ways back, timed and checked
+DROP TABLE trips_history (the accident): bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=0.1 cache_hit=False
+  dropped at 02:30:01 UTC
+  the morning report now fails: NotFound: Not found: Table your-project-id:nl_scratch_ch29.trips_history was not found in location EU; reason: notFound, message: Not found: Table your-project-id:nl_scratch_
+way 1: copy job from trips_history@1797560999253 (the table as it was 2 s before the drop): DONE in 67.0 s
+  fingerprint after way 1: bytes_processed=30,448,824 bytes_billed=31,457,280 (30.0 MiB) slot_ms=733,472 elapsed_s=3.2 cache_hit=False
+  83,434,866 rows, checksum -3901006638334464058: SAME as before the drop
+  from the drop to a checked table: 71.6 s
+way 2: CREATE TABLE ... CLONE the nightly snapshot: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=44.9 cache_hit=False
+  45.6 s of wall time
+  fingerprint after way 2: bytes_processed=30,448,824 bytes_billed=31,457,280 (30.0 MiB) slot_ms=470,038 elapsed_s=2.8 cache_hit=False
+  83,434,866 rows, checksum -3901006638334464058: SAME as before the drop
+a decorator from an hour before the table existed: REFUSED BadRequest: Invalid time travel timestamp 1797557389831 for table your-project-id:nl_scratch_ch29.trips_history@1797557389831. Cannot read before 1797560933467
+
+== 3. a whole dataset dropped and undropped
+a dataset with one table: bytes_processed=4,611 bytes_billed=10,485,760 (10.0 MiB) slot_ms=893 elapsed_s=0.7 cache_hit=False
+dataset nl_scratch_ch29_dropped deleted with its contents
+UNDROP SCHEMA: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=1.2 cache_hit=False
+  back in 3.5 s of wall time with its table: 30 zones
+UNDROP SCHEMA on a dataset that exists: REFUSED Conflict: Already Exists: Dataset your-project-id:nl_scratch_ch29_dropped
+
+== 4. a copy across locations: EU to europe-west4
+June 2022 (1.27 million trips) to copy: bytes_processed=155,361,457 bytes_billed=156,237,824 (149.0 MiB) slot_ms=32,713 elapsed_s=1.4 cache_hit=False
+copy nl_scratch_ch29.trips_2022_06 (EU) to nl_scratch_ch29_ew4.trips_2022_06 (europe-west4), run 1: 40.8 s, job location EU
+copy nl_scratch_ch29.trips_2022_06 (EU) to nl_scratch_ch29_ew4.trips_2022_06 (europe-west4), run 2: 32.3 s, job location EU
+copy nl_scratch_ch29.trips_2022_06 (EU) to nl_scratch_ch29_ew4.trips_2022_06 (europe-west4), run 3: 44.9 s, job location EU
+  in europe-west4: 1,268,701 rows, 148.2 MiB logical
+a join across EU and europe-west4: REFUSED NotFound: Not found: Dataset your-project-id:nl_scratch_ch29_ew4 was not found in location EU; reason: notFound, message: Not found: Dataset your-project-id:nl_scratch_ch29_ew4 was not found in location EU
+
+== 5. cross-region replication: a replica, a read there, a promotion
+a dataset to protect: June 2022: bytes_processed=155,361,457 bytes_billed=156,237,824 (149.0 MiB) slot_ms=17,862 elapsed_s=1.6 cache_hit=False
+ALTER SCHEMA ... ADD REPLICA `europe-west4`: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=0 elapsed_s=1.9 cache_hit=False
+  +3 s: replicas [('eu', 'EU', True, True), ('europe-west4', 'europe-west4', False, False)]
+  +49 s: every replica complete: [('eu', 'EU', True, True), ('europe-west4', 'europe-west4', False, True)]
+a query with location europe-west4 reads the replica: 1,268,701 rows (job location europe-west4)
+a write in europe-west4 (the secondary): REFUSED BadRequest: The dataset replica of the cross region dataset 'your-project-id:nl_scratch_ch29_rep' in region 'europe-west4' is read-only because it's not the primary replica.; reason: invalid, message: The dataset replica of the cross region datase
+promote europe-west4 to primary: accepted in 1.7 s
+  +18 s: europe-west4 is the primary ([('eu', False, False), ('europe-west4', True, True)])
+a write in europe-west4 after the promotion: ran
+
+== 6. what this lab ran and billed
+  EU COPY: 5 jobs, billed 0.0 MiB, slot time 0 s
+  EU QUERY: 21 jobs, billed 458.0 MiB, slot time 1,916 s
+  europe-west4 QUERY: 4 jobs, billed 0.0 MiB, slot time 1 s
+  total billed 458.0 MiB: USD 0.0027 at list price, 0 inside the free 1 TiB
+
+== 7. clean up: the replica, then the scratch datasets (and the listing that proves it)
+drop replica from EU: BadRequest: The dataset replica of the cross region dataset 'your-project-id:nl_scratch_ch29_rep' in region 'EU' is read-only because it's not the primary replica.
+replica `eu` dropped (run in europe-west4)
+dataset nl_scratch_ch29_rep deleted
+dataset nl_scratch_ch29 deleted
+dataset nl_scratch_ch29_dropped: BadRequest: Dataset nl_scratch_ch29_dropped has been undeleted at 2026-12-18T02:32:11Z, which is within the undelete cool down period of 604800 seconds. So this dataset cannot be deleted.
+dataset nl_scratch_ch29_ew4 deleted
+datasets named nl_scratch_ch29*: ['nl_scratch_ch29_dropped']
+ended 02:35:53 UTC

@@ -1299,6 +1299,47 @@ Measured (recorded run):
 - Jobs: EU 7 queries (2 refused) 238 MiB billed, europe-west4 9 queries (3 refused) 164 MiB, one copy; **402 MiB
   billed, USD 0.0024 at list price**, 0 inside the free tier. Sharing and clean rooms cost nothing themselves.
 
+## Chapter 29: resilience and recovery
+
+What ran (`labs/ch29/run.sh`, recorded 2026-12-18 02:28:00 to 02:35:53 UTC, first run): a same-location copy of the
+whole real history into `nl_scratch_ch29` with a row count and a June 2022 checksum (`BIT_XOR(FARM_FINGERPRINT(...))`)
+and a "nightly" snapshot; the drill (the table dropped, brought back two ways, timed and checked); a dataset dropped and
+undropped; copies from `EU` to a europe-west4 dataset; cross-region replication of a small `EU` dataset to
+europe-west4 with a read there and a promotion. Managed disaster recovery (Enterprise Plus, failover reservations)
+was not run: concept only, as planned.
+
+Measured:
+- Copy job of all 83,434,866 rows inside `EU`: **55.4 s**, 0 bytes billed. Fingerprint: 30 MiB billed. Snapshot: 46.2 s.
+- **The drill:** the copy was dropped at 02:30:01; the report query then failed `Not found: Table
+  your-project-id:nl_scratch_ch29.trips_history was not found in location EU`. **Way 1, a copy job from
+  `trips_history@<milliseconds 2 s before the drop>`** (time travel on a dropped table): **67.0 s**, same row count and
+  checksum; **71.6 s from the drop to a checked table**. **Way 2, `CREATE TABLE ... CLONE` the nightly snapshot:
+  45.6 s**, same count and checksum. Both copies are free; each check billed 30 MiB.
+- A decorator from an hour before the (re-made) table existed: `Invalid time travel timestamp 1797557389831 for table
+  your-project-id:nl_scratch_ch29.trips_history@1797557389831. Cannot read before 1797560933467` (the earliest time is
+  the moment way 1 re-created the table, not the original table's creation).
+- **`UNDROP SCHEMA`:** a dataset with one table deleted with its contents, then back in 3.5 s with its table (30
+  zones). On a dataset that exists: `Conflict: Already Exists: Dataset your-project-id:nl_scratch_ch29_dropped`.
+  **Surprise: an undropped dataset cannot be deleted for 7 days.** Clean-up: `Dataset nl_scratch_ch29_dropped has been
+  undeleted at 2026-12-18T02:32:11Z, which is within the undelete cool down period of 604800 seconds. So this dataset
+  cannot be deleted.` Its one table was deleted by hand at about 02:38 and a description and a 1-hour default table
+  expiry set; **the empty dataset stays until 2026-12-25 02:32 UTC** (in the spend ledger). The lab now skips this
+  step on a second run within the week and deletes the tables in its clean-up.
+- **Copy `EU` to europe-west4** (June 2022, 1,268,701 rows, 148.2 MiB logical; copy job runs in `EU`): 40.8, 32.3 and
+  44.9 s (median **40.8 s**; the spike's 9.5 MB copy took 49 s, so the time is mostly fixed overhead). A join across
+  the two locations: `Not found: Dataset your-project-id:nl_scratch_ch29_ew4 was not found in location EU`.
+- **Cross-region dataset replication works from the `EU` multi-region to europe-west4:** `ALTER SCHEMA ... ADD REPLICA
+  `europe-west4` OPTIONS (location = 'europe-west4')` 1.9 s; `INFORMATION_SCHEMA.SCHEMATA_REPLICAS` showed the replica
+  `creation_complete` **49 s** later (149 MiB table). A query with location europe-west4 read the replica (1,268,701
+  rows, job location europe-west4). A write there: `The dataset replica of the cross region dataset
+  'your-project-id:nl_scratch_ch29_rep' in region 'europe-west4' is read-only because it's not the primary replica.`
+  **Promotion** (`ALTER SCHEMA ... SET OPTIONS (primary_replica = 'europe-west4')`, run in europe-west4): accepted in
+  1.7 s, primary switched **18 s** later; then a write in europe-west4 ran. Clean-up: dropping the replica from `EU`
+  (now the secondary) was refused (`... in region 'EU' is read-only because it's not the primary replica.`); dropping
+  `eu` from europe-west4 worked, then the dataset was deleted.
+- Lab total: 458 MiB billed in `EU`, 0 in europe-west4 (free tier). Replica storage for about 5 minutes and the
+  replication of about 20 MiB physical: estimate below USD 0.001.
+
 ## Open questions
 
 1. The sandbox's `billingNotEnabled` refusal (chapter 3) was not shown live: it needs a second project without a

@@ -233,3 +233,13 @@ says it stays. Times are the recorded runs; trial runs made and deleted the same
 | Data clean room `nl_ch28_clean_room` (europe-west4), listing, query template, subscription | | 02:39 | 02:41 | 0 |
 | Datasets `nl_scratch_ch28_share`, `_build` (EU) and `_ew4` (europe-west4) | 41.3 MiB in europe-west4 for 2 minutes | 02:39 | 02:41 | 0 |
 | Queries and one cross-location copy | 402 MiB billed | 02:39 | | 0 (USD 0.0024 at list price) |
+
+### Chapter 29: resilience
+
+| Resource | Size or use | Created (UTC) | Deleted (UTC) | Estimate (USD) |
+|---|---|---|---|---|
+| Dataset `nl_scratch_ch29` (copy of the whole history, a snapshot, the drill) | 9.6 GiB logical for about 8 minutes | 02:28 | 02:35 | under 0.001 |
+| Dataset `nl_scratch_ch29_ew4` (europe-west4, three copies of June 2022) | 148 MiB | 02:28 | 02:35 | under 0.0001 |
+| Dataset `nl_scratch_ch29_rep` replicated to europe-west4 and promoted | 149 MiB, a few minutes | 02:28 | 02:35 | under 0.001 |
+| Dataset `nl_scratch_ch29_dropped` (undropped, so not deletable for 7 days; emptied, 1-hour table expiry) | 0 bytes | 02:32 | **stays until 2026-12-25 02:32 UTC**, then delete | 0 |
+| Queries | 458 MiB billed | 02:28 | | 0 (USD 0.0027 at list price) |

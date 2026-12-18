@@ -596,6 +596,51 @@ Measured:
 
 Exact errors: none in the recorded run.
 
+## Chapter 12: modelling Northlight
+
+What ran (`labs/ch12/run.sh`, recorded 2026-12-18, ended 02:27 UTC): the 2022 trips of the real history modelled as
+a star (`dims.sql`, `fact_trips.sql`), one big table (`obt.sql`) and a nested model (`nested.sql`, one row per start
+zone and day with its trips inside); the same question on each (`q_star.sql`, `q_obt.sql`, `q_nested.sql`), three
+runs, cache off; trip length (`q_distance.sql`); a type 2 dimension for docks (`scd2.sql`, `q_scd2.sql`); fares valid
+for a date range (`fares.sql`, `q_fares.sql`).
+
+**Found in the data: the history changes its station keys on 12 September 2022.** Month by month, trips whose
+`start_station_id` is not in `northlight.stations`: August 2022 34,288 of 1,249,038 (ids 1 to 850); September
+311,213 of 609,978 (ids up to 3,000,061); October to December 2022 and January 2023 **all of them** (ids 959 to
+3,000,061). The first trip with a new-style id starts 2022-09-12 05:02 UTC. The station **names** stayed: in October
+2022, 815,687 of 835,240 trips (97.7%) match a station by name. The lab builds a key map (`key_map.sql`): of the
+source ids seen in 2022, 1,566 match by name, 9 by old id only, 32 not at all; after the map 148,622 of 11,027,519
+trips in 2022 still have no dock or zone. Any chapter that joins history after 2022-09-11 to stations or zones needs
+this map (or loses those trips silently with an inner join).
+
+Measured:
+- Build (bytes billed): dimensions 30 MiB (a three-statement script, 10 MiB minimum each), key map 864 MiB, fact
+  503 MiB, one big table 669 MiB, nested 1.07 GiB (it reads the one big table).
+- Sizes: `fact_trips` 11,027,519 rows, 9 columns, 752.5 MiB logical; `trips_obt` the same rows, 18 columns,
+  **1.86 GiB**; `zone_days_nested` 10,642 rows, 6 columns, 724.7 MiB; dimensions 800, 30 and 365 rows.
+- **Trips per start zone per hour, December 2022**, three runs each, cache off:
+
+  | Model | Processed | Billed | Slot-ms (median) | Query text |
+  |---|---|---|---|---|
+  | star (fact plus two dimensions) | 9.6 MiB | 30 MiB | 287 | 8 lines, 2 joins |
+  | one big table | 11.1 MiB | 12 MiB | 219 | 6 lines, 0 joins |
+  | nested | 3.2 MiB | 10 MiB | 183 | 6 lines, 0 joins |
+
+  Same answer from all three: Westerley at 17:00, 2,852 trips. All three ran in one stage, about 0.2 s. The star
+  bills the most here only because each of its three tables is billed at least 10 MiB.
+- Trip length on weekday mornings 7 to 9, December 2022 (`ST_DISTANCE` between the docks' points, stored in the one
+  big table): busiest start zone Quarry Hill, 4,194 trips, median 1,939 m, 13.7 minutes on average.
+- Type 2 dimension (invented changes on 2022-07-01: dock 14 grows from 45 to 60 docking points, dock 191 moves about
+  150 m east): one MERGE closed the old rows (`valid_to` 2022-06-30, `is_current` FALSE), one INSERT added the new
+  ones. Joined on `start_day BETWEEN valid_from AND valid_to`: dock 14 had 5,646 trips in June on 45 points (4.2 a
+  point a day) and 5,165 in July on 60 points (2.9). The four-statement script billed 60 MiB.
+- Fares in a `RANGE<DATE>` (invented: 165 pence a 30 minutes until 31 August 2022, then 175) joined with
+  `RANGE_CONTAINS(r.valid, f.start_day)`: August 1,249,038 trips at 165, September 609,978 at 175.
+- Whole lab: 23 query jobs billed 3.52 GiB, 0.26 slot-hours.
+
+Exact errors: none in the recorded run. A first trial without the key map reported 2,393,274 trips of 2022 with no
+zone and an empty answer for the December distance query.
+
 ## Chapter 17: editions, slots and reservations
 
 What ran (`labs/ch17/run.sh`, recorded 2026-12-18 01:41 to 01:51 UTC after three trial runs): three heavy queries

@@ -1,0 +1,68 @@
+
+== 1. a scratch dataset
+scratch dataset nl_scratch_ch12 in EU
+
+== 2. three models of the same 2022 trips: star, one big table, nested
+dims.sql: dim_dock, dim_zone, dim_date (one script): bytes_processed=57,669 bytes_billed=31,457,280 (30.0 MiB) slot_ms=5,531 elapsed_s=5.0 cache_hit=None
+the history's station ids against the stations table, month by month: bytes_processed=63,095,008 bytes_billed=63,963,136 (61.0 MiB) slot_ms=5,401 elapsed_s=0.2 cache_hit=False
+  2022-08: 1,249,038 trips,    34,288 with a station id not in stations, ids 1 to 850
+  2022-09:   609,978 trips,   311,213 with a station id not in stations, ids 1 to 3,000,061
+  2022-10:   835,240 trips,   835,240 with a station id not in stations, ids 959 to 3,000,061
+  2022-11:   593,444 trips,   593,444 with a station id not in stations, ids 959 to 300,254
+  2022-12:   421,860 trips,   421,860 with a station id not in stations, ids 959 to 300,253
+  2023-01:   233,478 trips,   233,478 with a station id not in stations, ids 959 to 300,253
+key_map.sql: source station id to dock id, by name: bytes_processed=905,726,038 bytes_billed=905,969,664 (864.0 MiB) slot_ms=28,171 elapsed_s=1.1 cache_hit=False
+  no match: 32 source ids, name: 1566 source ids, old id: 9 source ids
+fact_trips.sql: 2022 from the real history, keys mapped: bytes_processed=526,849,208 bytes_billed=527,433,728 (503.0 MiB) slot_ms=256,119 elapsed_s=3.9 cache_hit=False
+obt.sql: one big table: bytes_processed=700,941,432 bytes_billed=701,497,344 (669.0 MiB) slot_ms=335,483 elapsed_s=4.7 cache_hit=False
+nested.sql: one row per zone and day: bytes_processed=1,143,699,988 bytes_billed=1,143,996,416 (1.07 GiB) slot_ms=269,285 elapsed_s=3.8 cache_hit=False
+the three models:
+  fact_trips         11,027,519 rows   9 columns   752.5 MiB logical
+  dim_dock                  800 rows   5 columns     0.1 MiB logical
+  dim_zone                   30 rows   3 columns     0.0 MiB logical
+  dim_date                  365 rows   5 columns     0.0 MiB logical
+  trips_obt          11,027,519 rows  18 columns    1.86 GiB logical
+  zone_days_nested       10,642 rows   6 columns   724.7 MiB logical
+  2022: 11,027,519 trips; 148,622 still without a dock or zone after the key map
+
+== 3. the same question on each model
+trips per zone per hour, December 2022 (q_star.sql, q_obt.sql, q_nested.sql), 3 runs each, cache off:
+  star             processed   9.6 MiB  billed  30.0 MiB  slot_ms 287 / 270 / 324 (median 287)  elapsed median 0.2 s  stages 1
+                   query text: 8 lines, 2 joins
+  one big table    processed  11.1 MiB  billed  12.0 MiB  slot_ms 148 / 252 / 219 (median 219)  elapsed median 0.1 s  stages 1
+                   query text: 6 lines, 0 joins
+  nested           processed   3.2 MiB  billed  10.0 MiB  slot_ms 236 / 183 / 161 (median 183)  elapsed median 0.2 s  stages 1
+                   query text: 6 lines, 0 joins
+  same answer from all three: True
+  Westerley              17:00  2,852 trips
+  Westerley              18:00  2,270 trips
+  Valewood               17:00  2,215 trips
+
+== 4. trip length from the docks' points
+q_distance.sql: ST_DISTANCE, weekday mornings: bytes_processed=25,285,815 bytes_billed=26,214,400 (25.0 MiB) slot_ms=341 elapsed_s=0.3 cache_hit=False
+  Quarry Hill             4,194 trips  median  1,939 m  13.7 min on average
+  Alder Court             4,009 trips  median  1,982 m  13.2 min on average
+  Upton Cross             3,183 trips  median  2,256 m  15.7 min on average
+  Bellmoor                3,040 trips  median  2,452 m  15.4 min on average
+  Kestrel Park            2,962 trips  median  2,711 m  16.6 min on average
+
+== 5. docks that move and grow (type 2), fares that change (a date range)
+scd2.sql: type 2 dimension, MERGE closes, INSERT adds: bytes_processed=232,223 bytes_billed=62,914,560 (60.0 MiB) slot_ms=4,200 elapsed_s=7.5 cache_hit=None
+  dock  14: 45 points, lon -0.12394, 2010-01-01 to 2022-06-30, current False
+  dock  14: 60 points, lon -0.12394, 2022-07-01 to 9999-12-31, current True
+  dock 191: 36 points, lon -0.15352, 2010-01-01 to 2022-06-30, current False
+  dock 191: 36 points, lon -0.15136, 2022-07-01 to 9999-12-31, current True
+q_scd2.sql: each trip with the dock version of its day: bytes_processed=38,984,216 bytes_billed=39,845,888 (38.0 MiB) slot_ms=458 elapsed_s=0.2 cache_hit=False
+  dock 14 2022-06: 45 points, 5,646 trips, 4.2 trips a point a day
+  dock 14 2022-07: 60 points, 5,165 trips, 2.9 trips a point a day
+fares.sql: fares valid for a RANGE<DATE>: bytes_processed=0 bytes_billed=0 (0.0 MiB) slot_ms=807 elapsed_s=0.6 cache_hit=False
+q_fares.sql: RANGE_CONTAINS: bytes_processed=29,744,304 bytes_billed=30,408,704 (29.0 MiB) slot_ms=7,147 elapsed_s=0.3 cache_hit=False
+  2022-08: 165 pence a 30 minutes, 1,249,038 trips, GBP 2,610,923.70 if every trip paid the fare
+  2022-09: 175 pence a 30 minutes, 609,978 trips, GBP 1,482,619.25 if every trip paid the fare
+
+== 6. what this lab ran and billed
+  QUERY: 23 jobs, billed 3,784,310,784 bytes (3.52 GiB), slot time 0.26 slot-hours
+
+== 7. clean up
+dataset nl_scratch_ch12 deleted
+datasets named nl_scratch_ch12*: []

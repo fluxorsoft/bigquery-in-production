@@ -182,3 +182,5 @@ names it, proven by the listing at the end of each recorded `run.out.txt`.
 | ch09 | Queries (trial steps and the recorded run), as the person running the lab and as the analyst | 26.48 GiB and 3.73 GiB billed | 02:04 | | 0 (free 1 TiB; USD 0.18 if the free tier were used up) |
 | ch11 | Dataset `nl_scratch_ch11` (docks, view, June 2022 trips, flat and nested GPS points; three runs) | under 100 MiB | 02:21 (first) | 02:30 (each run) | 0 |
 | ch11 | Queries and one load a run (three runs) | 1.31 GiB billed in all | 02:21 | | 0 (free 1 TiB) |
+| ch12 | Dataset `nl_scratch_ch12` (star, one big table, nested model; two runs) | up to 3.4 GiB logical for a few minutes | 02:22 (first) | 02:27 (each run) | under 0.0001 |
+| ch12 | Queries (two runs) | 6.05 GiB billed in all | 02:22 | | 0 (free 1 TiB) |
